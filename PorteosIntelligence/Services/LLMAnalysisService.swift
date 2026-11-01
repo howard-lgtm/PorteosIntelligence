@@ -548,10 +548,16 @@ Factor these into SWOT — flag FAR violations as Weaknesses, STR/planning issue
 You are a professional real estate investment analyst. Analyse the following deal and produce a structured response in exactly this format with no other text:
 
 VERDICT: [GO | REVIEW | NO GO]
-S: [one sentence — key strength, referencing a specific metric or market comparison]
-W: [one sentence — main weakness or data gap dragging the score]
-O: [one concrete, specific action that would raise the score to the next grade]
-T: [one sentence — biggest external risk for this market and deal type]
+S: [one sentence — key strength with SPECIFIC numbers: e.g. "Cap rate 7.2% beats market avg 5.8%"]
+W: [one sentence — main weakness with SPECIFIC impact: e.g. "OpEx 42% vs market 28% cuts NOI by €45k"]
+O: [one concrete, ACTIONABLE next step: e.g. "Renegotiate price to €850k for 8% yield" NOT "research more"]
+T: [one sentence — biggest external risk with SPECIFIC threat: e.g. "New STR ban vote in Q2 2027"]
+
+**Rules:**
+- Reference actual numbers from the deal or benchmarks whenever possible
+- Strength/Weakness must cite metrics that justify the grade
+- Opportunity must be a concrete action (not "do more research" or "verify assumptions")
+- Threat must be market/regulatory-specific (not generic like "economic downturn")
 
 Deal: \(dealName)
 Grade: \(grade) | \(scoreStr)
@@ -613,14 +619,21 @@ Previous conversation:
 """
         }
         
-        // Build deal context
+        // Build deal context — comprehensive view for AI analysis
         let dealContext = """
 Current deal: \(deal.propertyName.isEmpty ? "Unnamed Property" : deal.propertyName)
 Location: \(deal.locationCity), \(deal.locationCountry)
+Address: \(deal.address.isEmpty ? "Not specified" : deal.address)
 Type: \(deal.propertyType.isEmpty ? "Not specified" : deal.propertyType)
-Area: \(deal.totalArea > 0 ? "\(Int(deal.totalArea))m²" : "Not specified")
-Price: \(deal.purchasePrice > 0 ? deal.currencySymbol + "\(Int(deal.purchasePrice))" : "Not specified")
+Built Area: \(deal.totalArea > 0 ? "\(Int(deal.totalArea))m²" : "Not specified")
+Land Area: \(deal.landArea > 0 ? "\(Int(deal.landArea))m²" : "Not specified")
+Purchase Price: \(deal.purchasePrice > 0 ? deal.currencySymbol + "\(Int(deal.purchasePrice))" : "Not specified")
 Score: \((deal.porteosScore ?? 0) > 0 ? "\(Int(deal.porteosScore ?? 0))/100" : "Not evaluated yet")
+Zoning: \(deal.zoningClass.isEmpty ? "Not specified" : deal.zoningClass)
+Planning Status: \(deal.planningStatus)
+STR Licence: \(deal.strLicenceStatus)
+Heritage Listed: \(deal.heritageOrListed ? "Yes" : "No")
+Coordinates: \(deal.latitude != nil && deal.longitude != nil ? "Geocoded" : "Not geocoded yet")
 """
         
         return """
@@ -640,21 +653,22 @@ User question: \(message)
    - Bullet points for lists
    - Clear section breaks for complex topics
 
-6. **If providing numerical data**, structure it clearly within your explanation, then OPTIONALLY provide a JSON block at the end for import:
+6. **CRITICAL - Data Population**: If your response contains ANY quantifiable data relevant to this deal (prices, areas, rates, percentages, zoning, planning status, coordinates, etc.), you MUST include a JSON block at the end for automatic import.
 
-```json
-{
-  "field_name": value,
-  "another_field": value
-}
-```
+## JSON Format (REQUIRED when providing data):
 
-## JSON Format (OPTIONAL - only if you're providing importable data):
-- Use snake_case field names
-- Common fields: `property_type`, `total_area`, `purchase_price`, `land_area`, `latitude`, `longitude`
-- Hospitality: `target_keys_count`, `adr_eur`, `occupancy_rate_pct`, `opex_ratio_pct`
-- Financial: `closing_costs_eur`, `renovation_capex_eur`, `interest_rate_pct`, `ltv_pct`
-- Regulatory: `zoning_class`, `floor_area_ratio`, `max_building_height_m`, `planning_status`
+**When to include JSON:**
+- Whenever you provide market data, benchmarks, or research findings with numbers
+- Whenever you mention zoning, planning status, regulatory info
+- Whenever you provide location details (coordinates, addresses)
+- Whenever you calculate or suggest financial metrics
+
+**Field naming:**
+- Use snake_case for all field names
+- Property basics: `property_type`, `total_area`, `land_area`, `purchase_price`, `address`, `latitude`, `longitude`
+- Hospitality: `target_keys_count`, `adr_eur`, `occupancy_rate_pct`, `opex_ratio_pct`, `revenue_per_available_room`
+- Financial: `closing_costs_eur`, `renovation_capex_eur`, `interest_rate_pct`, `ltv_pct`, `gross_potential_income`, `operating_expenses`
+- Regulatory: `zoning_class`, `floor_area_ratio`, `max_building_height_m`, `planning_status`, `str_licence_status`, `heritage_or_listed`
 
 **Example response format:**
 
@@ -673,9 +687,12 @@ This market has strong fundamentals - Porto saw 3.5M tourists in 2025, and bouti
   "target_keys_count": 25,
   "adr_eur": 102,
   "occupancy_rate_pct": 72,
-  "opex_ratio_pct": 27
+  "opex_ratio_pct": 27,
+  "zoning_class": "T1 Tourism"
 }
 ```"
+
+**IMPORTANT**: Always review your response before sending. If you've provided data, numbers, or research findings, include the JSON block. The system will automatically populate the deal with this information.
 
 Now respond to the user's question:
 """
