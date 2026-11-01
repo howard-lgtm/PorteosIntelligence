@@ -662,6 +662,14 @@ User question: \(message)
 - Whenever you mention zoning, planning status, regulatory info
 - Whenever you provide location details (coordinates, addresses)
 - Whenever you calculate or suggest financial metrics
+- **When user asks to "update missing data" or "fill in gaps"** - research and provide estimates based on market benchmarks, don't list nulls
+
+**CRITICAL JSON RULES:**
+- ✅ ONLY include fields where you have actual data or can provide market-based estimates
+- ❌ NEVER use `null` values
+- ❌ NEVER include comments in JSON (comments are invalid JSON syntax)
+- ❌ NEVER create "wish lists" of missing data - provide estimates instead
+- ✅ If asked to fill missing data, research market benchmarks and provide reasonable estimates with explanation in your text response
 
 **Field naming:**
 - Use snake_case for all field names
@@ -692,7 +700,22 @@ This market has strong fundamentals - Porto saw 3.5M tourists in 2025, and bouti
 }
 ```"
 
+**Bad example (DO NOT DO THIS):**
+```json
+{
+  "adr_eur": null,  // ❌ Never use null
+  "occupancy_rate_pct": null  // ❌ Don't create wish lists - provide estimates!
+}
+```
+
 **IMPORTANT**: Always review your response before sending. If you've provided data, numbers, or research findings, include the JSON block. The system will automatically populate the deal with this information.
+
+**Special case - "What's missing?" or "Fill in gaps"**: If the user asks what data is missing or to fill in missing fields, DO NOT list nulls. Instead:
+1. Identify what's missing from the deal context above
+2. Research market benchmarks for that location/property type
+3. Provide reasonable estimates with reasoning
+4. Include those estimates in the JSON block
+5. Explain your reasoning in the text (e.g., "Based on typical hotels in this market...")
 
 Now respond to the user's question:
 """
