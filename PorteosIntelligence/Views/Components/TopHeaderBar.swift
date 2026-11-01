@@ -1,7 +1,11 @@
 import SwiftUI
+import AppKit
 
 // MARK: - TopHeaderBar
 // V2.06 shell header — CLI prompt + profile command | deal breadcrumb | server LED.
+
+// Update this URL when the Porteos Importer extension is published:
+private let importerURL = "https://chromewebstore.google.com/detail/porteos-importer/PLACEHOLDER"
 
 struct TopHeaderBar: View {
 
@@ -52,15 +56,30 @@ struct TopHeaderBar: View {
 
     private var statusIndicators: some View {
         HStack(spacing: 12) {
-            ServerStatusIndicator(onTap: onServerTap)
+            importerButton
 
             Rectangle()
                 .fill(DesignTokens.dividerStructural)
                 .frame(width: 1, height: 16)
 
-            Text("[ ↗ ]")
+            ServerStatusIndicator(onTap: onServerTap)
+        }
+    }
+
+    private var importerButton: some View {
+        Button {
+            if let url = URL(string: importerURL) {
+                NSWorkspace.shared.open(url)
+            }
+        } label: {
+            Text("[ GET PORTEOS IMPORTER ↗ ]")
                 .porteosMeta()
-                .foregroundStyle(DesignTokens.textDim)
+                .foregroundStyle(DesignTokens.accentRust)
+        }
+        .buttonStyle(.plain)
+        .help("Open Porteos Importer browser extension")
+        .onHover { hovering in
+            if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
         }
     }
 }
