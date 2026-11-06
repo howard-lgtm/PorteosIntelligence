@@ -13,7 +13,6 @@ struct InspectorPane: View {
     @State private var showFullEditSheet  = false
     @State private var showingPDFReport   = false
     @State private var vibeRefreshID      = UUID()
-    @State private var convictionLevel:  Int = 1
 
     private var history: DealHistoryManager { DealHistoryManager.shared }
 
@@ -83,8 +82,6 @@ struct InspectorPane: View {
             deal.aiAnalysisText = nil
             vibeRefreshID       = UUID()
         }
-        .onAppear { loadConvictionFromTags() }
-        .onChange(of: deal.id) { _, _ in loadConvictionFromTags() }
     }
 
     // MARK: Pane Header — ./INSPECTOR_V2 + action buttons (28px)
@@ -306,8 +303,6 @@ struct InspectorPane: View {
                 weightRow(label: "Circular Economy",  value: deal.weightCircular,  accentColor: accentCi, key: "ci")
                 insetDivider
                 totalRow
-                insetDivider
-                founderLensSection
                 if !displayTags.isEmpty {
                     insetDivider
                     tagRepositorySection
@@ -342,46 +337,8 @@ struct InspectorPane: View {
         .padding(.vertical, 10)
     }
 
-    // MARK: Founder Lens
-
-    private var founderLensSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("// FOUNDER_LENS")
-                .porteosMeta()
-                .foregroundStyle(textTertiary)
-                .padding(.horizontal, DesignTokens.blockGutter)
-                .padding(.top, 12)
-
-            HStack(spacing: 16) {
-                convictionNode(level: 0, marker: "( )", label: "LOW")
-                convictionNode(level: 1, marker: "(•)", label: "MED")
-                convictionNode(level: 2, marker: "( )", label: "HIGH")
-            }
-            .padding(.horizontal, DesignTokens.blockGutter)
-            .padding(.bottom, 12)
-        }
-    }
-
-    private func convictionNode(level: Int, marker: String, label: String) -> some View {
-        let isActive = convictionLevel == level
-        return Button {
-            convictionLevel = level
-            persistConviction(level)
-        } label: {
-            HStack(spacing: 6) {
-                Text(isActive ? "(•)" : marker)
-                    .porteosRowLabel()
-                    .foregroundStyle(isActive ? accentRust : textTertiary)
-                Text(label)
-                    .porteosMeta()
-                    .foregroundStyle(isActive ? textPrimary : textTertiary)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
     private var displayTags: [String] {
-        deal.tags.filter { !$0.hasPrefix("conviction:") }
+        deal.tags
     }
 
     private var tagRepositorySection: some View {
@@ -396,22 +353,6 @@ struct InspectorPane: View {
                 .padding(.horizontal, DesignTokens.blockGutter)
                 .padding(.bottom, 12)
         }
-    }
-
-    private func loadConvictionFromTags() {
-        if deal.tags.contains("conviction:high")      { convictionLevel = 2 }
-        else if deal.tags.contains("conviction:low")  { convictionLevel = 0 }
-        else                                          { convictionLevel = 1 }
-    }
-
-    private func persistConviction(_ level: Int) {
-        deal.tags.removeAll { $0.hasPrefix("conviction:") }
-        switch level {
-        case 0:  deal.tags.append("conviction:low")
-        case 2:  deal.tags.append("conviction:high")
-        default: deal.tags.append("conviction:med")
-        }
-        try? modelContext.save()
     }
 
     // MARK: Weight Row — label + value + 2px profile bar (Figma img_00_21)
