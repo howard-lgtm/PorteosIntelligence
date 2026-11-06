@@ -216,12 +216,14 @@ struct ResearchChatView: View {
             Button {
                 toggleDictation()
             } label: {
-                Text(isRecording ? "[ 🔴 ]" : "[ 🎤 ]")
+                Text("[ 🎤 ]")
                     .porteosMeta()
-                    .foregroundStyle(isRecording ? rust : tp3)
+                    .foregroundStyle(isRecording ? teal : tp3)
                     .frame(width: 40, height: 30)
                     .background(surf)
                     .overlay(Rectangle().stroke(border, lineWidth: 1))
+                    .opacity(isRecording ? 0.6 : 1.0)
+                    .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: isRecording)
             }
             .buttonStyle(.plain)
             .disabled(isLoading)
