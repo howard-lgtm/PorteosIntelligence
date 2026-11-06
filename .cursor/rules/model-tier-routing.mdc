@@ -1,44 +1,38 @@
 ---
-description: Model tier routing — which AI model to use for each task type to minimise cost
+description: Model tier routing — which AI model to use for each task type to control cost and quality
 alwaysApply: true
 ---
 
 # Model Tier Routing — Porteos Intelligence
 
-## Installed local models (M2 Max, 32GB — free, no API cost)
+## Confirmed Model Tiers
 
-| Model | Size | Speed | Best for |
-|---|---|---|---|
-| `qwen2.5-coder:7b` | 4.7 GB | ~60 tok/s | Tier 1 fast edits |
-| `phi4-mini:latest` | 2.5 GB | ~80 tok/s | Tier 1 trivial tasks |
-| `qwen2.5-coder:14b` | 9.0 GB | ~40 tok/s | Tier 2 feature work |
-| `deepseek-r1:14b` | 9.0 GB | ~30 tok/s | Tier 2 reasoning/planning |
-| `gemma4:12b` | 7.6 GB | ~35 tok/s | Tier 2 general alternative |
-
-## Paid models (Cursor subscription — use sparingly)
-
-| Model | When |
-|---|---|
-| `Sonnet 4.6` | Tier 3 only — high-risk files, schema, security, concurrency |
+| Tier | Model | When to Use |
+|---|---|---|
+| **Tier 1** | `composer-2.5-fast` | Routine, read-only, single-file data/config/copy |
+| **Tier 2** | `claude-4.5-sonnet-thinking` | New features, single-file logic, service enhancements |
+| **Tier 3** | `claude-4.6-sonnet-medium-thinking` | High-risk files, schema changes, security, concurrency |
+| **Tier 4** | `claude-opus-5-thinking-high` | Explicitly requested by user or emergency production fixes |
 
 ---
 
-## Tier decision + model prompt
+## Tier decision prompt
 
-At the START of every response involving code changes, state the tier and prompt the user to switch:
+At the START of every response involving code changes, state the tier:
 
 ```
-// TIER 1 → switch to: qwen2.5-coder:7b or phi4-mini
-// TIER 2 → switch to: qwen2.5-coder:14b
-// TIER 2 REASONING → switch to: deepseek-r1:14b
-// TIER 3 → stay on Sonnet 4.6
+// TIER 1 → composer-2.5-fast
+// TIER 2 → claude-4.5-sonnet-thinking
+// TIER 3 → claude-4.6-sonnet-medium-thinking
+// TIER 4 → claude-opus-5-thinking-high
 ```
 
 ---
 
-## Tier 1 — qwen2.5-coder:7b or phi4-mini (free, ~60–80 tok/s)
+## Tier 1 — composer-2.5-fast
 
-Single file, data/config/copy only:
+Single file, data/config/copy only. No logic changes.
+
 - `MarketBenchmarks.swift` — adding cities, adjusting rates
 - `MarketFeedRegistry.swift` — adding feeds, aliases
 - `DealPropertyTypes.swift` — adding property types
@@ -51,10 +45,12 @@ Single file, data/config/copy only:
 - `DealExporter.swift` — column reordering, format strings
 - `BetaGuide.md` or any `.md` file — documentation
 - Any single-view label, color token, or copy change
+- Git operations, file reads, searches, shell commands
 
-## Tier 2 — qwen2.5-coder:14b (free, ~40 tok/s)
+## Tier 2 — claude-4.5-sonnet-thinking
 
-2–5 files, logic changes, clear scope:
+2–5 files, logic changes, clear and bounded scope.
+
 - Dashboard views (`RealEstateDashboardView`, `HospitalityDashboardView`, etc.)
 - `NewsAggregatorService.swift` + `MarketFeedRegistry.swift` together
 - `SensitivityAnalysisBlock.swift` — calculation changes
@@ -67,52 +63,52 @@ Single file, data/config/copy only:
 - `CompactDealInspector.swift`, `DealMediaGalleryView.swift`
 - `GeoPortfolioMapView.swift`, `GeoAssetContextCard.swift`
 - `GlobalIntelligenceInspectorViews.swift`
+- `ResearchChatView.swift` — chat UI additions
+- `TopHeaderBar.swift` — adding buttons or links
 - Bug fixes in files under 600 lines with clear scope
 - Browser extension: adding a new portal scraper
+- New UI features (single-file scope)
 
-## Tier 2 Reasoning — deepseek-r1:14b (free, ~30 tok/s)
+## Tier 3 — claude-4.6-sonnet-medium-thinking
 
-Use when you need to THINK before coding:
-- Diagnosing a non-obvious bug
-- Planning a multi-file feature before implementation
-- Architecture decisions
-- Interpreting TestFlight feedback / crash logs
+High-risk files or categories. Never use Tier 1 or 2 here.
 
-## Tier 3 — Sonnet 4.6 (paid, ~$3–5/session — use sparingly)
-
-ONLY for these high-risk files or categories:
-
-**Never touch with Tier 1/2:**
+**Protected files — always Tier 3:**
 - `FullDealEditSheet.swift` (1,274 lines)
 - `AIVibePanel.swift` (1,149 lines)
-- `AIAnalysisService.swift` (989 lines)
+- `AIAnalysisService.swift` (989+ lines)
+- `LLMAnalysisService.swift` — routing logic, provider switching, streaming
 - `AppShell.swift` — core layout / window management
 - `PropertyDeal.swift` — SwiftData schema (data loss risk)
 - `DealHistoryManager.swift` — snapshot/undo system
 - `EmailMonitorService.swift` — IMAP + async + Keychain
 - `DealIngestionServer.swift` — HTTP server protocol changes
 
-**High-risk categories (always Tier 3):**
+**High-risk categories — always Tier 3:**
 - SwiftData `@Relationship` or `@Model` changes
 - Security: Keychain, API key handling, network auth
 - Concurrency: `async`/`await`, `@MainActor`, actor isolation
 - Multi-window: `WindowManager`, `ProfileWindowView`, `WindowGroup`
 - Onboarding flow
 - Swift 6 concurrency compliance
-- Anything cascading across 5+ files
+- Multi-file refactors cascading across 5+ files
+- Score calculation algorithm changes
+- Xcode project configuration changes
+
+## Tier 4 — claude-opus-5-thinking-high
+
+Use ONLY when:
+- User explicitly requests it ("use the best model", "use Opus")
+- Emergency production fix with no other path forward
+- Complex architectural decision requiring maximum reasoning depth
 
 ---
 
 ## Quick decision
 
 ```
-Single file, data/config/copy?         → TIER 1 (qwen2.5-coder:7b)
-Need to reason through a problem?      → TIER 2 REASONING (deepseek-r1:14b)
-2–5 files, logic changes, clear scope? → TIER 2 (qwen2.5-coder:14b)
-High-risk file OR schema/security?     → TIER 3 (Sonnet 4.6)
+Single file, data/config/copy?              → TIER 1 (composer-2.5-fast)
+2–5 files, logic changes, bounded scope?   → TIER 2 (claude-4.5-sonnet-thinking)
+High-risk file OR schema/security?         → TIER 3 (claude-4.6-sonnet-medium-thinking)
+User requests best model or emergency?     → TIER 4 (claude-opus-5-thinking-high)
 ```
-
-## Estimated monthly cost at this split
-
-- 60% Tier 1 · 30% Tier 2 · 10% Tier 3 = **$3–10/month**
-- Local models: $0 (electricity only)
