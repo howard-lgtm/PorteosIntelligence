@@ -34,8 +34,8 @@ final class SpeechRecognitionService: NSObject {
         }
     }
     
-    /// Request permissions for speech recognition and microphone.
-    /// Call this before starting recognition.
+    /// Request permissions for speech recognition.
+    /// Microphone access is handled automatically by the speech recognizer.
     func requestPermissions() async throws {
         // Request speech recognition authorization
         let authStatus = await withCheckedContinuation { continuation in
@@ -45,12 +45,6 @@ final class SpeechRecognitionService: NSObject {
         }
         
         guard authStatus == .authorized else {
-            throw SpeechError.notAuthorized
-        }
-        
-        // Request microphone authorization
-        let granted = await AVCaptureDevice.requestAccess(for: .audio)
-        guard granted else {
             throw SpeechError.notAuthorized
         }
     }
