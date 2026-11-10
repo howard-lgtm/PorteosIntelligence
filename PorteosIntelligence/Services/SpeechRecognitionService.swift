@@ -27,7 +27,7 @@ final class SpeechRecognitionService: NSObject {
             case .recognizerUnavailable:
                 return "Speech recognition is not available on this device."
             case .audioEngineFailure:
-                return "Could not start audio recording."
+                return "Could not start audio recording. Please enable Microphone access in System Settings > Privacy & Security > Microphone."
             case .alreadyRecording:
                 return "Already recording."
             }
@@ -48,25 +48,10 @@ final class SpeechRecognitionService: NSObject {
             throw SpeechError.notAuthorized
         }
         
-        // Check microphone authorization status
-        let micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-        
-        switch micStatus {
-        case .notDetermined:
-            // First time - request access (shows system dialog)
-            let granted = await AVCaptureDevice.requestAccess(for: .audio)
-            guard granted else {
-                throw SpeechError.notAuthorized
-            }
-        case .authorized:
-            // Already granted, proceed
-            break
-        case .denied, .restricted:
-            // User denied or restricted - throw error
-            throw SpeechError.notAuthorized
-        @unknown default:
-            throw SpeechError.notAuthorized
-        }
+        // For microphone: In sandboxed macOS apps, authorizationStatus can return .denied
+        // even when the user has never been asked. The system dialog only appears when
+        // we actually try to use the microphone (via AVAudioEngine).
+        // So we skip the pre-check and let the audio engine trigger the permission request naturally.
     }
     
     /// Start speech recognition. Returns an AsyncStream that yields transcribed text.
@@ -134,7 +119,14 @@ final class SpeechRecognitionService: NSObject {
         }
         
         audioEngine.prepare()
-        try audioEngine.start()
+        
+        // Start audio engine - this will trigger microphone permission dialog if needed
+        do {
+            try audioEngine.start()
+        } catch {
+            // If audio engine fails to start, it's likely a microphone permission issue
+            throw SpeechError.audioEngineFailure
+        }
         
         // Start recognition task
         recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
