@@ -1,7 +1,8 @@
 import SwiftUI
 
 // MARK: - RealEstateSensitivityModule
-// Figma 06 // SENSITIVITY_ANALYSIS — read-only stress bars (calculator-backed).
+// Enhanced sensitivity analysis with upside/downside/stress scenarios
+// Matches HospitalitySensitivityBlock pattern for consistency
 
 struct RealEstateSensitivityModule: View {
 
@@ -9,12 +10,16 @@ struct RealEstateSensitivityModule: View {
 
     private var accent: Color { ProfileType.realEstate.accentColor }
 
-    private var baseInputs: RealEstateCalculator.FullInputs {
-        RealEstateCalculator.FullInputs(
-            grossPotentialIncome:   deal.grossPotentialIncome,
-            vacancyRate:            deal.vacancyRate,
+    private func inputs(gpiPct: Double = 0, vacancyPp: Double = 0, opexPct: Double = 0) -> RealEstateCalculator.FullInputs {
+        let scaledGPI = deal.grossPotentialIncome * (1 + gpiPct / 100)
+        let scaledVacancy = deal.vacancyRate + vacancyPp  // Percentage point change
+        let scaledOpEx = deal.operatingExpenses * (1 + opexPct / 100)
+        
+        return RealEstateCalculator.FullInputs(
+            grossPotentialIncome:   max(0, scaledGPI),
+            vacancyRate:            min(100, max(0, scaledVacancy)),
             otherIncome:            deal.otherIncome,
-            operatingExpenses:      deal.operatingExpenses,
+            operatingExpenses:      max(0, scaledOpEx),
             opexPropertyManagement: deal.opexPropertyManagement,
             opexPropertyTax:        deal.opexPropertyTax,
             opexInsurance:          deal.opexInsurance,
@@ -31,50 +36,68 @@ struct RealEstateSensitivityModule: View {
         )
     }
 
-    private var baseMetrics: RealEstateCalculator.FullMetrics {
-        RealEstateCalculator.calculateFull(inputs: baseInputs)
+    private var base: RealEstateCalculator.FullMetrics {
+        RealEstateCalculator.calculateFull(inputs: inputs())
     }
 
-    private struct Scenario {
+    private struct Row {
         let label: String
-        let delta: Double
+        let deltaPct: Double  // % of base NOI
         let suffix: String
     }
 
-    private var scenarios: [Scenario] {
-        let baseNOI = baseMetrics.netOperatingIncome
-        let baseCF  = baseMetrics.cashFlowBeforeTax
-
-        let vacMetrics = RealEstateCalculator.calculateFull(inputs: adjusted(vacancyOffset: 5))
-        let rateMetrics = RealEstateCalculator.calculateFull(inputs: adjusted(rateOffset: 1))
-
-        let capDelta: Double
-        if deal.purchasePrice > 0 {
-            capDelta = -(deal.purchasePrice * 0.005)
-        } else {
-            capDelta = vacMetrics.netOperatingIncome - baseNOI
+    private var rows: [Row] {
+        let b = base
+        guard b.netOperatingIncome > 0 else {
+            return [
+                Row(label: "Insufficient data", deltaPct: 0, suffix: "")
+            ]
         }
-
+        
+        // Upside scenarios (favorable)
+        let gpiUp      = RealEstateCalculator.calculateFull(inputs: inputs(gpiPct: +10))
+        let vacancyDown = RealEstateCalculator.calculateFull(inputs: inputs(vacancyPp: -5))
+        let opexDown   = RealEstateCalculator.calculateFull(inputs: inputs(opexPct: -10))
+        
+        // Downside scenarios (adverse)
+        let gpiDown    = RealEstateCalculator.calculateFull(inputs: inputs(gpiPct: -10))
+        let vacancyUp   = RealEstateCalculator.calculateFull(inputs: inputs(vacancyPp: +5))
+        let opexUp     = RealEstateCalculator.calculateFull(inputs: inputs(opexPct: +10))
+        
+        // Combined stress (all three factors adverse)
+        let stress     = RealEstateCalculator.calculateFull(inputs: inputs(gpiPct: -10, vacancyPp: +5, opexPct: +10))
+        
         return [
-            Scenario(label: "Cap Rate ±0.5%", delta: capDelta, suffix: "NOI"),
-            Scenario(label: "Vacancy +5%", delta: vacMetrics.netOperatingIncome - baseNOI, suffix: "NOI"),
-            Scenario(label: "Int Rate +100BPS", delta: rateMetrics.cashFlowBeforeTax - baseCF, suffix: "CF"),
+            // Upside (favorable)
+            Row(label: "GPI +10%",          deltaPct: ((gpiUp.netOperatingIncome - b.netOperatingIncome) / b.netOperatingIncome) * 100,      suffix: "NOI"),
+            Row(label: "Vacancy −5pp",      deltaPct: ((vacancyDown.netOperatingIncome - b.netOperatingIncome) / b.netOperatingIncome) * 100, suffix: "NOI"),
+            Row(label: "OpEx −10%",         deltaPct: ((opexDown.netOperatingIncome - b.netOperatingIncome) / b.netOperatingIncome) * 100,    suffix: "NOI"),
+            
+            // Downside (adverse)
+            Row(label: "GPI −10%",          deltaPct: ((gpiDown.netOperatingIncome - b.netOperatingIncome) / b.netOperatingIncome) * 100,     suffix: "NOI"),
+            Row(label: "Vacancy +5pp",      deltaPct: ((vacancyUp.netOperatingIncome - b.netOperatingIncome) / b.netOperatingIncome) * 100,    suffix: "NOI"),
+            Row(label: "OpEx +10%",         deltaPct: ((opexUp.netOperatingIncome - b.netOperatingIncome) / b.netOperatingIncome) * 100,       suffix: "NOI"),
+            
+            // Combined stress
+            Row(label: "Combined Stress",   deltaPct: ((stress.netOperatingIncome - b.netOperatingIncome) / b.netOperatingIncome) * 100,       suffix: "NOI"),
         ]
     }
 
     var body: some View {
-        TerminalBlock(command: "06 // SENSITIVITY_ANALYSIS", accentColor: accent, contentPadding: 0) {
-            let rows = scenarios
-            let maxMag = max(rows.map { abs($0.delta) }.max() ?? 1, 1)
+        sensitivityBlock(rows: rows)
+    }
 
+    private func sensitivityBlock(rows: [Row]) -> some View {
+        let maxMag = max(rows.map { abs($0.deltaPct) }.max() ?? 1, 1)
+        return TerminalBlock(command: "08 // SENSITIVITY_ANALYSIS", accentColor: accent, contentPadding: 0) {
             VStack(spacing: DesignTokens.gridRowSpacing) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, scenario in
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     SensitivityImpactRow(
-                        label: scenario.label,
-                        fillRatio: abs(scenario.delta) / maxMag,
-                        impactText: impactFmt(scenario.delta, suffix: scenario.suffix),
+                        label: row.label,
+                        fillRatio: abs(row.deltaPct) / maxMag,
+                        impactText: fmt(row.deltaPct, suffix: row.suffix),
                         accent: accent,
-                        impactColor: scenario.delta < 0 ? DesignTokens.statusWarn : DesignTokens.statusGo
+                        impactColor: row.deltaPct < 0 ? DesignTokens.statusWarn : DesignTokens.statusGo
                     )
                 }
             }
@@ -82,37 +105,9 @@ struct RealEstateSensitivityModule: View {
         }
     }
 
-    private func adjusted(vacancyOffset: Double = 0, rateOffset: Double = 0) -> RealEstateCalculator.FullInputs {
-        RealEstateCalculator.FullInputs(
-            grossPotentialIncome:   deal.grossPotentialIncome,
-            vacancyRate:            max(0, deal.vacancyRate + vacancyOffset),
-            otherIncome:            deal.otherIncome,
-            operatingExpenses:      deal.operatingExpenses,
-            opexPropertyManagement: deal.opexPropertyManagement,
-            opexPropertyTax:        deal.opexPropertyTax,
-            opexInsurance:          deal.opexInsurance,
-            opexUtilities:          deal.opexUtilities,
-            opexMaintenance:        deal.opexMaintenance,
-            opexCapitalReserves:    deal.opexCapitalReserves,
-            purchasePrice:          deal.purchasePrice,
-            closingCosts:           deal.closingCosts,
-            renovationBudget:       deal.renovationBudget,
-            loanAmount:             deal.loanAmount,
-            interestRate:           max(0.1, deal.interestRate + rateOffset),
-            amortizationMonths:     deal.amortizationMonths,
-            exitCapRate:            deal.exitCapRate
-        )
-    }
-
-    private func impactFmt(_ delta: Double, suffix: String) -> String {
-        let sign = delta >= 0 ? "+" : "−"
-        return "\(sign)\(compactEur(abs(delta))) \(suffix)"
-    }
-
-    private func compactEur(_ v: Double) -> String {
-        let absV = abs(v)
-        if absV >= 1_000_000 { return "€\(String(format: "%.1fM", absV / 1_000_000))" }
-        if absV >= 1_000     { return "€\(String(format: "%.0fK", absV / 1_000))" }
-        return v.formatted(.currency(code: "EUR").precision(.fractionLength(0)))
+    private func fmt(_ deltaPct: Double, suffix: String) -> String {
+        let sign = deltaPct >= 0 ? "+" : "−"
+        let absV = abs(deltaPct)
+        return "\(sign)\(String(format: "%.1f", absV))% \(suffix)"
     }
 }
