@@ -96,6 +96,7 @@ struct RealEstateDashboardView: View {
                         module04Leverage
                         module05Returns
                         module06CashFlowProjection
+                        module07ExitScenarios
                         sensitivityModule
                     }
                     .padding(DesignTokens.blockGutter)
@@ -294,6 +295,41 @@ struct RealEstateDashboardView: View {
         return TerminalBlock(command: "06 // CASH_FLOW_PROJECTION  [10yr @ 2% NOI growth]", accentColor: accent) {
             CashFlowProjectionTable(
                 projections: projections,
+                currencyCode: localDeal.currencyCode,
+                accentColor: accent
+            )
+        }
+    }
+
+    // MARK: 07 // EXIT_SCENARIOS — multi-hold comparison
+
+    private var module07ExitScenarios: some View {
+        let scenarios = RealEstateCalculator.exitScenarios(
+            inputs: RealEstateCalculator.FullInputs(
+                grossPotentialIncome:   localDeal.grossPotentialIncome,
+                vacancyRate:            localDeal.vacancyRate,
+                otherIncome:            localDeal.otherIncome,
+                operatingExpenses:      localDeal.operatingExpenses,
+                opexPropertyManagement: localDeal.opexPropertyManagement,
+                opexPropertyTax:        localDeal.opexPropertyTax,
+                opexInsurance:          localDeal.opexInsurance,
+                opexUtilities:          localDeal.opexUtilities,
+                opexMaintenance:        localDeal.opexMaintenance,
+                opexCapitalReserves:    localDeal.opexCapitalReserves,
+                purchasePrice:          localDeal.purchasePrice,
+                closingCosts:           localDeal.closingCosts,
+                renovationBudget:       localDeal.renovationBudget,
+                loanAmount:             localDeal.loanAmount,
+                interestRate:           localDeal.interestRate,
+                amortizationMonths:     localDeal.amortizationMonths,
+                exitCapRate:            localDeal.exitCapRate
+            ),
+            noiGrowthRate: 0.02  // 2% annual NOI growth assumption
+        )
+        
+        return TerminalBlock(command: "07 // EXIT_SCENARIOS  [3yr / 5yr / 7yr / 10yr]", accentColor: accent) {
+            ExitScenarioComparison(
+                scenarios: scenarios,
                 currencyCode: localDeal.currencyCode,
                 accentColor: accent
             )

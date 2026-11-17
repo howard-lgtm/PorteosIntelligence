@@ -312,6 +312,92 @@ struct RealEstateCalculator {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // MARK: - Multi-Exit Scenario Analysis
+    // ─────────────────────────────────────────────────────────────────────────
+
+    struct ExitScenario {
+        var holdPeriodYears: Int
+        var exitValue: Double
+        var loanBalance: Double
+        var equityAtExit: Double
+        var totalCashFlow: Double
+        var totalReturn: Double
+        var equityMultiple: Double
+        var irr: Double
+    }
+
+    /// Calculate exit scenarios at multiple hold periods (3, 5, 7, 10 years)
+    /// - Parameters:
+    ///   - inputs: Full deal inputs
+    ///   - noiGrowthRate: Annual NOI growth rate (default 2%)
+    /// - Returns: Array of 4 exit scenarios
+    static func exitScenarios(inputs: FullInputs, noiGrowthRate: Double = 0.02) -> [ExitScenario] {
+        let holdPeriods = [3, 5, 7, 10]
+        let metrics = calculateFull(inputs: inputs)
+        let baseNOI = metrics.netOperatingIncome
+        let equity = max(inputs.purchasePrice + inputs.closingCosts + inputs.renovationBudget - inputs.loanAmount, 0)
+        
+        // Determine exit cap rate (use input or fall back to entry cap rate)
+        let exitCapUsed = inputs.exitCapRate > 0 ? inputs.exitCapRate
+                        : (metrics.capRate > 0 ? metrics.capRate : 5.0)
+        
+        return holdPeriods.map { years in
+            // NOI at end of hold period with growth
+            let exitNOI = baseNOI * pow(1 + noiGrowthRate, Double(years))
+            
+            // Exit value based on NOI and exit cap rate
+            let exitValue = safeDivide(exitNOI, by: exitCapUsed / 100)
+            
+            // Loan balance at exit
+            let monthsPaid = years * 12
+            let loanBal = remainingBalance(
+                principal: inputs.loanAmount,
+                annualRate: inputs.interestRate,
+                totalMonths: inputs.amortizationMonths,
+                paidMonths: min(monthsPaid, inputs.amortizationMonths)
+            )
+            
+            // Equity at exit (property value minus remaining loan)
+            let equityAtExit = exitValue - loanBal
+            
+            // Total cash flow over hold period (simplified: CFAT × years)
+            let depreciation = inputs.purchasePrice * 0.80 / 39.0
+            let annualDebtService = metrics.annualDebtService
+            let avgNOI = baseNOI * (pow(1 + noiGrowthRate, Double(years)) - 1) / (noiGrowthRate * Double(years))
+            let avgCFBT = avgNOI - annualDebtService
+            let avgTaxableIncome = avgCFBT - depreciation
+            let avgTax = max(0, avgTaxableIncome * 0.25)
+            let avgCFAT = avgCFBT - avgTax
+            let totalCashFlow = avgCFAT * Double(years)
+            
+            // Total return = equity at exit + cumulative cash flow
+            let totalReturn = equityAtExit + totalCashFlow
+            
+            // Equity multiple
+            let equityMultiple = equity > 0 ? totalReturn / equity : 0
+            
+            // IRR calculation
+            var cashFlows: [Double] = [-equity]
+            for _ in 1..<years {
+                cashFlows.append(avgCFAT)
+            }
+            cashFlows.append(avgCFAT + equityAtExit)
+            let calculatedIRR = irr(cashFlows: cashFlows)
+            
+            return ExitScenario(
+                holdPeriodYears: years,
+                exitValue: exitValue,
+                loanBalance: loanBal,
+                equityAtExit: equityAtExit,
+                totalCashFlow: totalCashFlow,
+                totalReturn: totalReturn,
+                equityMultiple: equityMultiple,
+                irr: calculatedIRR
+            )
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // MARK: - Unit Price
     // ─────────────────────────────────────────────────────────────────────────
 
