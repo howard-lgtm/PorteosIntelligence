@@ -95,6 +95,7 @@ struct RealEstateDashboardView: View {
                         module03Profitability
                         module04Leverage
                         module05Returns
+                        module06CashFlowProjection
                         sensitivityModule
                     }
                     .padding(DesignTokens.blockGutter)
@@ -261,6 +262,41 @@ struct RealEstateDashboardView: View {
                 TerminalMetricCell(label: "NPV", value: "—")
                 TerminalMetricCell(label: "HOLD PERIOD", value: "5 yr")
             }
+        }
+    }
+
+    // MARK: 06 // CASH_FLOW_PROJECTION — 10-year table
+
+    private var module06CashFlowProjection: some View {
+        let projections = RealEstateCalculator.tenYearProjection(
+            inputs: RealEstateCalculator.FullInputs(
+                grossPotentialIncome:   localDeal.grossPotentialIncome,
+                vacancyRate:            localDeal.vacancyRate,
+                otherIncome:            localDeal.otherIncome,
+                operatingExpenses:      localDeal.operatingExpenses,
+                opexPropertyManagement: localDeal.opexPropertyManagement,
+                opexPropertyTax:        localDeal.opexPropertyTax,
+                opexInsurance:          localDeal.opexInsurance,
+                opexUtilities:          localDeal.opexUtilities,
+                opexMaintenance:        localDeal.opexMaintenance,
+                opexCapitalReserves:    localDeal.opexCapitalReserves,
+                purchasePrice:          localDeal.purchasePrice,
+                closingCosts:           localDeal.closingCosts,
+                renovationBudget:       localDeal.renovationBudget,
+                loanAmount:             localDeal.loanAmount,
+                interestRate:           localDeal.interestRate,
+                amortizationMonths:     localDeal.amortizationMonths,
+                exitCapRate:            localDeal.exitCapRate
+            ),
+            noiGrowthRate: 0.02  // 2% annual NOI growth assumption
+        )
+        
+        return TerminalBlock(command: "06 // CASH_FLOW_PROJECTION  [10yr @ 2% NOI growth]", accentColor: accent) {
+            CashFlowProjectionTable(
+                projections: projections,
+                currencyCode: localDeal.currencyCode,
+                accentColor: accent
+            )
         }
     }
 

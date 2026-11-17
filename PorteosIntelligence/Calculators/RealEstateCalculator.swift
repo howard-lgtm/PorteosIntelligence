@@ -243,6 +243,75 @@ struct RealEstateCalculator {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // MARK: - Ten-Year Cash Flow Projection
+    // ─────────────────────────────────────────────────────────────────────────
+
+    struct YearlyProjection {
+        var year: Int
+        var noi: Double
+        var debtService: Double
+        var cashFlowBeforeTax: Double
+        var cashFlowAfterTax: Double
+        var loanBalance: Double
+        var cumulativeCashFlow: Double
+    }
+
+    /// Generate 10-year cash flow projection with annual NOI, debt service, and equity tracking
+    /// - Parameters:
+    ///   - inputs: Full deal inputs
+    ///   - noiGrowthRate: Annual NOI growth rate (default 2% = 0.02)
+    /// - Returns: Array of 10 yearly projections
+    static func tenYearProjection(inputs: FullInputs, noiGrowthRate: Double = 0.02) -> [YearlyProjection] {
+        // Calculate base year metrics
+        let metrics = calculateFull(inputs: inputs)
+        let baseNOI = metrics.netOperatingIncome
+        let annualDebtService = metrics.annualDebtService
+        let depreciation = inputs.purchasePrice * 0.80 / 39.0  // commercial straight-line
+        
+        var projections: [YearlyProjection] = []
+        var cumulativeCF: Double = 0
+        
+        for year in 1...10 {
+            // NOI grows at noiGrowthRate per year
+            let yearNOI = baseNOI * pow(1 + noiGrowthRate, Double(year - 1))
+            
+            // Debt service remains constant (fixed-rate assumption)
+            let ds = annualDebtService
+            
+            // Cash flow before tax
+            let cfbt = yearNOI - ds
+            
+            // Tax calculation: taxable income = CFBT - depreciation, then 25% tax
+            let taxableIncome = cfbt - depreciation
+            let incomeTax = max(0, taxableIncome * 0.25)
+            let cfat = cfbt - incomeTax
+            
+            // Loan balance at end of year
+            let monthsPaid = year * 12
+            let loanBal = remainingBalance(
+                principal: inputs.loanAmount,
+                annualRate: inputs.interestRate,
+                totalMonths: inputs.amortizationMonths,
+                paidMonths: min(monthsPaid, inputs.amortizationMonths)
+            )
+            
+            cumulativeCF += cfat
+            
+            projections.append(YearlyProjection(
+                year: year,
+                noi: yearNOI,
+                debtService: ds,
+                cashFlowBeforeTax: cfbt,
+                cashFlowAfterTax: cfat,
+                loanBalance: loanBal,
+                cumulativeCashFlow: cumulativeCF
+            ))
+        }
+        
+        return projections
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // MARK: - Unit Price
     // ─────────────────────────────────────────────────────────────────────────
 
