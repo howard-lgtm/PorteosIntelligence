@@ -13,6 +13,13 @@ struct InspectorPane: View {
     @State private var showFullEditSheet  = false
     @State private var showingPDFReport   = false
     @State private var vibeRefreshID      = UUID()
+    @State private var isEditMode         = false
+    
+    // Edit mode temporary values
+    @State private var editPurchasePrice: String = ""
+    @State private var editGPI: String = ""
+    @State private var editLoanAmount: String = ""
+    @State private var editInterestRate: String = ""
 
     private var history: DealHistoryManager { DealHistoryManager.shared }
 
@@ -290,6 +297,10 @@ struct InspectorPane: View {
     private var weightsContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // Quick Edit Section
+                quickEditSection
+                fullWidthDivider
+                
                 if !deal.propertyType.isEmpty {
                     weightPresetButton
                     fullWidthDivider
@@ -337,6 +348,146 @@ struct InspectorPane: View {
         .padding(.vertical, 10)
     }
 
+    // MARK: Quick Edit Section
+    
+    private var quickEditSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Header with Edit/Save/Cancel buttons
+            HStack {
+                Text("// QUICK_EDIT")
+                    .porteosMeta()
+                    .foregroundStyle(textTertiary)
+                
+                Spacer()
+                
+                if isEditMode {
+                    Button("[ CANCEL ]") {
+                        isEditMode = false
+                    }
+                    .buttonStyle(.plain)
+                    .porteosButtonPrimary()
+                    .foregroundStyle(textSecondary)
+                    
+                    Button("[ SAVE ]") {
+                        saveQuickEdits()
+                    }
+                    .buttonStyle(.plain)
+                    .porteosButtonPrimary()
+                    .foregroundStyle(accentRust)
+                } else {
+                    Button("[ EDIT ]") {
+                        enterEditMode()
+                    }
+                    .buttonStyle(.plain)
+                    .porteosButtonPrimary()
+                    .foregroundStyle(accentRust)
+                }
+            }
+            .padding(.horizontal, DesignTokens.blockGutter)
+            .padding(.top, 8)
+            
+            // Editable fields
+            if isEditMode {
+                quickEditField(label: "PURCHASE PRICE", value: $editPurchasePrice, symbol: deal.currencySymbol)
+                quickEditField(label: "GPI", value: $editGPI, symbol: deal.currencySymbol)
+                quickEditField(label: "LOAN AMOUNT", value: $editLoanAmount, symbol: deal.currencySymbol)
+                quickEditField(label: "INTEREST RATE", value: $editInterestRate, symbol: "%")
+            } else {
+                quickDisplayField(label: "PURCHASE PRICE", value: deal.purchasePrice, symbol: deal.currencySymbol)
+                quickDisplayField(label: "GPI", value: deal.grossPotentialIncome, symbol: deal.currencySymbol)
+                quickDisplayField(label: "LOAN AMOUNT", value: deal.loanAmount, symbol: deal.currencySymbol)
+                quickDisplayField(label: "INTEREST RATE", value: deal.interestRate, symbol: "%")
+            }
+        }
+        .padding(.bottom, 8)
+    }
+    
+    private func quickEditField(label: String, value: Binding<String>, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .porteosMeta()
+                .foregroundStyle(textTertiary)
+            
+            HStack(spacing: 4) {
+                Text(symbol)
+                    .porteosRowValue()
+                    .foregroundStyle(textSecondary)
+                
+                TextField("0", text: value)
+                    .textFieldStyle(.plain)
+                    .porteosRowValue()
+                    .foregroundStyle(textPrimary)
+                    .monospacedDigit()
+                    .frame(height: 24)
+                    .padding(.horizontal, 6)
+                    .background(shellBg)
+                    .overlay(
+                        Rectangle()
+                            .stroke(shellBorder, lineWidth: 1)
+                    )
+            }
+        }
+        .padding(.horizontal, DesignTokens.blockGutter)
+    }
+    
+    private func quickDisplayField(label: String, value: Double, symbol: String) -> some View {
+        HStack {
+            Text(label)
+                .porteosMeta()
+                .foregroundStyle(textTertiary)
+            
+            Spacer()
+            
+            Text("\(symbol)\(formatNumber(value))")
+                .porteosRowValue()
+                .monospacedDigit()
+                .foregroundStyle(textSecondary)
+        }
+        .padding(.horizontal, DesignTokens.blockGutter)
+        .padding(.vertical, 4)
+    }
+    
+    private func formatNumber(_ value: Double) -> String {
+        if value == 0 { return "0" }
+        if value >= 1_000_000 {
+            return String(format: "%.2fM", value / 1_000_000)
+        } else if value >= 1000 {
+            return String(format: "%.1fK", value / 1000)
+        } else {
+            return value.formatted(.number.precision(.fractionLength(0)))
+        }
+    }
+    
+    private func enterEditMode() {
+        editPurchasePrice = String(format: "%.0f", deal.purchasePrice)
+        editGPI = String(format: "%.0f", deal.grossPotentialIncome)
+        editLoanAmount = String(format: "%.0f", deal.loanAmount)
+        editInterestRate = String(format: "%.2f", deal.interestRate)
+        isEditMode = true
+    }
+    
+    private func saveQuickEdits() {
+        history.push(deal: deal, label: "Quick edit from inspector")
+        
+        if let value = Double(editPurchasePrice.replacingOccurrences(of: ",", with: "")) {
+            deal.purchasePrice = value
+        }
+        if let value = Double(editGPI.replacingOccurrences(of: ",", with: "")) {
+            deal.grossPotentialIncome = value
+        }
+        if let value = Double(editLoanAmount.replacingOccurrences(of: ",", with: "")) {
+            deal.loanAmount = value
+        }
+        if let value = Double(editInterestRate.replacingOccurrences(of: ",", with: "")) {
+            deal.interestRate = value
+        }
+        
+        deal.updatedAt = Date()
+        try? modelContext.save()
+        
+        isEditMode = false
+    }
+    
     private var displayTags: [String] {
         deal.tags
     }
