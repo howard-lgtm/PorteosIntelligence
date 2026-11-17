@@ -2,7 +2,6 @@ import SwiftUI
 import SwiftData
 import Combine
 import AppKit
-import Speech
 
 // MARK: - ResearchChatView
 // AI research chat with live streaming output, text wrapping,
@@ -24,12 +23,6 @@ struct ResearchChatView: View {
     @State private var streamTask: Task<Void, Never>? = nil
     @State private var showClearConfirm: Bool = false
     @State private var lastResponseTruncated: Bool = false  // warn if LLM hit token limit
-    
-    // Dictation
-    @State private var isRecording: Bool = false
-    @State private var speechService: SpeechRecognitionService?
-    @State private var speechError: String?
-    @State private var showSpeechError: Bool = false
 
     // MARK: Design tokens
     private let bg      = DesignTokens.canvasBase
@@ -212,24 +205,7 @@ struct ResearchChatView: View {
 
     private var inputBar: some View {
         HStack(spacing: 6) {
-            // Mic button for dictation
-            Button {
-                toggleDictation()
-            } label: {
-                Text("[ 🎤 ]")
-                    .porteosMeta()
-                    .foregroundStyle(isRecording ? teal : tp3)
-                    .frame(width: 40, height: 30)
-                    .background(surf)
-                    .overlay(Rectangle().stroke(border, lineWidth: 1))
-                    .opacity(isRecording ? 0.6 : 1.0)
-                    .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: isRecording)
-            }
-            .buttonStyle(.plain)
-            .disabled(isLoading)
-            .help(isRecording ? "Stop dictation" : "Start dictation")
-            
-            TextField("Type or dictate...", text: $inputText)
+            TextField("Type your question...", text: $inputText)
                 .textFieldStyle(.plain)
                 .porteosRowValue()
                 .foregroundStyle(tp1)
@@ -260,11 +236,6 @@ struct ResearchChatView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .background(surf)
-        .alert("Speech Recognition Error", isPresented: $showSpeechError) {
-            Button("OK") { showSpeechError = false }
-        } message: {
-            Text(speechError ?? "Unknown error")
-        }
     }
 
     // MARK: Actions
@@ -345,53 +316,6 @@ struct ResearchChatView: View {
         isLoading     = false
     }
     
-    // MARK: Dictation
-    
-    private func toggleDictation() {
-        if isRecording {
-            stopDictation()
-        } else {
-            startDictation()
-        }
-    }
-    
-    private func startDictation() {
-        Task { @MainActor in
-            do {
-                let service = SpeechRecognitionService()
-                
-                // Request permissions on first use
-                try await service.requestPermissions()
-                
-                speechService = service
-                isRecording = true
-                inputText = ""  // Clear field for fresh dictation
-                
-                // Start recognition and stream text
-                for await text in service.startRecognition() {
-                    inputText = text
-                }
-                
-                // Recognition ended - auto-submit if we have text
-                isRecording = false
-                if !inputText.trimmingCharacters(in: .whitespaces).isEmpty {
-                    sendMessage()
-                }
-                
-            } catch {
-                isRecording = false
-                speechError = error.localizedDescription
-                showSpeechError = true
-            }
-        }
-    }
-    
-    private func stopDictation() {
-        speechService?.stopRecording()
-        speechService = nil
-        isRecording = false
-    }
-
     private func clearChat() {
         for msg in messages { modelContext.delete(msg) }
         try? modelContext.save()
