@@ -64,7 +64,7 @@ struct ExitScenarioComparison: View {
     private func metricRow(
         label: String,
         values: [Double],
-        formatter: (Double) -> String,
+        formatter: @escaping (Double) -> String,
         highlight: Bool = false,
         highlightBest: Bool = false
     ) -> some View {
@@ -74,9 +74,12 @@ struct ExitScenarioComparison: View {
                 .foregroundStyle(tp2)
                 .frame(width: 140, alignment: .leading)
             
-            ForEach(values.indices, id: \.self) { index in
+            ForEach(0..<values.count, id: \.self) { index in
+                let value = values[index]
                 let isBest = highlightBest && index == bestIRRIndex
-                Text(formatter(values[index]))
+                let formattedValue = formatter(value)
+                
+                Text(formattedValue)
                     .porteosRowValue()
                     .foregroundStyle(isBest ? accentColor : (highlight ? tp1 : tp2))
                     .fontWeight(isBest ? .medium : .regular)
@@ -123,30 +126,32 @@ struct ExitScenarioComparison: View {
 
 // MARK: - Preview
 #Preview {
+    let sampleInputs = RealEstateCalculator.FullInputs(
+        grossPotentialIncome: 1_000_000,
+        vacancyRate: 5,
+        otherIncome: 50_000,
+        operatingExpenses: 400_000,
+        opexPropertyManagement: 0,
+        opexPropertyTax: 0,
+        opexInsurance: 0,
+        opexUtilities: 0,
+        opexMaintenance: 0,
+        opexCapitalReserves: 0,
+        purchasePrice: 10_000_000,
+        closingCosts: 300_000,
+        renovationBudget: 500_000,
+        loanAmount: 7_000_000,
+        interestRate: 4.5,
+        amortizationMonths: 360,
+        exitCapRate: 6.5
+    )
+    
     let sampleScenarios = RealEstateCalculator.exitScenarios(
-        inputs: RealEstateCalculator.FullInputs(
-            grossPotentialIncome: 1_000_000,
-            vacancyRate: 5,
-            otherIncome: 50_000,
-            operatingExpenses: 400_000,
-            opexPropertyManagement: 0,
-            opexPropertyTax: 0,
-            opexInsurance: 0,
-            opexUtilities: 0,
-            opexMaintenance: 0,
-            opexCapitalReserves: 0,
-            purchasePrice: 10_000_000,
-            closingCosts: 300_000,
-            renovationBudget: 500_000,
-            loanAmount: 7_000_000,
-            interestRate: 4.5,
-            amortizationMonths: 360,
-            exitCapRate: 6.5
-        ),
+        inputs: sampleInputs,
         noiGrowthRate: 0.02
     )
     
-    return ExitScenarioComparison(
+    ExitScenarioComparison(
         scenarios: sampleScenarios,
         currencyCode: "EUR",
         accentColor: DesignTokens.accentRealEstate
