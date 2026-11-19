@@ -154,7 +154,7 @@ struct ExitScenarioComparison: View {
     ExitScenarioComparison(
         scenarios: sampleScenarios,
         currencyCode: "EUR",
-        accentColor: DesignTokens.accentRealEstate
+        accentColor: ProfileType.realEstate.accentColor
     )
     .frame(width: 660)
     .padding()

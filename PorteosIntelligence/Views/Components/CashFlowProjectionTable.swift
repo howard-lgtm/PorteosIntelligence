@@ -163,7 +163,7 @@ struct CashFlowProjectionTable: View {
     CashFlowProjectionTable(
         projections: sampleProjections,
         currencyCode: "EUR",
-        accentColor: DesignTokens.accentRealEstate
+        accentColor: ProfileType.realEstate.accentColor
     )
     .frame(width: 660)
     .padding()
