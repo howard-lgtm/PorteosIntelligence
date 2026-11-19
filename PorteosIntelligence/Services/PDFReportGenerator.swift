@@ -534,7 +534,7 @@ final class PDFReportGenerator {
         let df = DateFormatter()
         df.dateFormat = "MMM dd, yyyy"
 
-        for (i, sc) in scenarios.enumerated() {
+        for (_, sc) in scenarios.enumerated() {
             guard y > M + 72 else { break }
             let rowH: CGFloat = 54
             let accent = accentForProfile(sc.profile)
