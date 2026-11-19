@@ -23,10 +23,13 @@ struct CashFlowProjectionTable: View {
             TerminalStructuralDivider()
             
             // Data rows
-            ForEach(Array(projections.enumerated()), id: \.offset) { index, projection in
-                dataRow(projection: projection, isLastRow: index == projections.count - 1)
+            ForEach(0..<projections.count, id: \.self) { index in
+                let projection = projections[index]
+                let isLast = index == projections.count - 1
                 
-                if index < projections.count - 1 {
+                dataRow(projection: projection, isLastRow: isLast)
+                
+                if !isLast {
                     Divider()
                         .background(border.opacity(0.3))
                 }
@@ -132,30 +135,32 @@ struct CashFlowProjectionTable: View {
 
 // MARK: - Preview
 #Preview {
+    let sampleInputs = RealEstateCalculator.FullInputs(
+        grossPotentialIncome: 1_000_000,
+        vacancyRate: 5,
+        otherIncome: 50_000,
+        operatingExpenses: 400_000,
+        opexPropertyManagement: 0,
+        opexPropertyTax: 0,
+        opexInsurance: 0,
+        opexUtilities: 0,
+        opexMaintenance: 0,
+        opexCapitalReserves: 0,
+        purchasePrice: 10_000_000,
+        closingCosts: 300_000,
+        renovationBudget: 500_000,
+        loanAmount: 7_000_000,
+        interestRate: 4.5,
+        amortizationMonths: 360,
+        exitCapRate: 0
+    )
+    
     let sampleProjections = RealEstateCalculator.tenYearProjection(
-        inputs: RealEstateCalculator.FullInputs(
-            grossPotentialIncome: 1_000_000,
-            vacancyRate: 5,
-            otherIncome: 50_000,
-            operatingExpenses: 400_000,
-            opexPropertyManagement: 0,
-            opexPropertyTax: 0,
-            opexInsurance: 0,
-            opexUtilities: 0,
-            opexMaintenance: 0,
-            opexCapitalReserves: 0,
-            purchasePrice: 10_000_000,
-            closingCosts: 300_000,
-            renovationBudget: 500_000,
-            loanAmount: 7_000_000,
-            interestRate: 4.5,
-            amortizationMonths: 360,
-            exitCapRate: 0
-        ),
+        inputs: sampleInputs,
         noiGrowthRate: 0.02
     )
     
-    return CashFlowProjectionTable(
+    CashFlowProjectionTable(
         projections: sampleProjections,
         currencyCode: "EUR",
         accentColor: DesignTokens.accentRealEstate
