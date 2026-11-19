@@ -91,13 +91,18 @@ struct RealEstateSensitivityModule: View {
         let maxMag = max(rows.map { abs($0.deltaPct) }.max() ?? 1, 1)
         return TerminalBlock(command: "08 // SENSITIVITY_ANALYSIS", accentColor: accent, contentPadding: 0) {
             VStack(spacing: DesignTokens.gridRowSpacing) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                ForEach(0..<rows.count, id: \.self) { index in
+                    let row = rows[index]
+                    let fillRatio = abs(row.deltaPct) / maxMag
+                    let impactText = fmt(row.deltaPct, suffix: row.suffix)
+                    let color = row.deltaPct < 0 ? DesignTokens.statusWarn : DesignTokens.statusGo
+                    
                     SensitivityImpactRow(
                         label: row.label,
-                        fillRatio: abs(row.deltaPct) / maxMag,
-                        impactText: fmt(row.deltaPct, suffix: row.suffix),
+                        fillRatio: fillRatio,
+                        impactText: impactText,
                         accent: accent,
-                        impactColor: row.deltaPct < 0 ? DesignTokens.statusWarn : DesignTokens.statusGo
+                        impactColor: color
                     )
                 }
             }
