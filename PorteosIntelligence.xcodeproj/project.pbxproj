@@ -29,9 +29,22 @@
 		2C1E3EFB2FECB3F9000026A3 /* PorteosIntelligenceUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PorteosIntelligenceUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		2C7091C530AF3C7E001C8151 /* Exceptions for "PorteosIntelligence" folder in "PorteosIntelligence" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 2C1E3EE12FECB3F6000026A3 /* PorteosIntelligence */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		2C1E3EE42FECB3F6000026A3 /* PorteosIntelligence */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				2C7091C530AF3C7E001C8151 /* Exceptions for "PorteosIntelligence" folder in "PorteosIntelligence" target */,
+			);
 			path = PorteosIntelligence;
 			sourceTree = "<group>";
 		};

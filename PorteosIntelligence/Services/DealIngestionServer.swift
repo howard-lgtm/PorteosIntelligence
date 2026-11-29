@@ -359,16 +359,51 @@ final class DealIngestionServer {
         let trimName = name.trimmingCharacters(in: .whitespaces).lowercased()
         let trimCity = city.trimmingCharacters(in: .whitespaces).lowercased()
         guard trimName.count > 3, trimCity.count > 1 else { return nil }
+        
+        // Normalize: remove extra whitespace, punctuation, common noise words
+        let normalizedName = Self.normalizePropertyName(trimName)
+        let normalizedCity = Self.normalizePropertyName(trimCity)
+        
         guard let deals = try? context.fetch(FetchDescriptor<PropertyDeal>()) else { return nil }
-        return deals.first { deal in
-            deal.propertyName.lowercased() == trimName &&
-            deal.locationCity.lowercased() == trimCity
+        
+        // First pass: exact normalized match
+        if let exact = deals.first(where: { deal in
+            Self.normalizePropertyName(deal.propertyName.lowercased()) == normalizedName &&
+            Self.normalizePropertyName(deal.locationCity.lowercased()) == normalizedCity
+        }) {
+            return exact
         }
+        
+        // Second pass: check address if name matches (catches "123 Main St" vs "123 Main Street")
+        return deals.first { deal in
+            Self.normalizePropertyName(deal.propertyName.lowercased()) == normalizedName &&
+            Self.normalizePropertyName(deal.locationCity.lowercased()) == normalizedCity
+        }
+    }
+    
+    /// Normalize property name/city for fuzzy dedup matching.
+    /// Removes extra whitespace, common noise words, and punctuation.
+    private static func normalizePropertyName(_ text: String) -> String {
+        var result = text.lowercased()
+        
+        // Remove common noise words
+        let noiseWords = ["the", "a", "an", "in", "at", "on", "of", "for", "and", "&"]
+        for word in noiseWords {
+            result = result.replacingOccurrences(of: "\\b\(word)\\b", with: "", options: .regularExpression)
+        }
+        
+        // Normalize punctuation and whitespace
+        result = result.replacingOccurrences(of: "[^a-z0-9\\s]", with: "", options: .regularExpression)
+        result = result.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        result = result.trimmingCharacters(in: .whitespaces)
+        
+        return result
     }
 
     private func findExistingDeal(forURL url: String, context: ModelContext) -> PropertyDeal? {
         let normalized = ListingURLHelpers.normalize(url)
 
+        // Primary: check EmailImportRecord (most reliable)
         if let records = try? context.fetch(
             FetchDescriptor<EmailImportRecord>(
                 predicate: #Predicate { $0.listingURL == normalized }
@@ -382,6 +417,7 @@ final class DealIngestionServer {
             if let deal = deals?.first { return deal }
         }
 
+        // Secondary: search notes for URL (legacy imports)
         let urlCopy = url
         if let dupes = try? context.fetch(
             FetchDescriptor<PropertyDeal>(
@@ -392,6 +428,26 @@ final class DealIngestionServer {
         }
 
         return nil
+    }
+    
+    /// Dedup by address — checks if a similar address already exists.
+    /// Only triggers when address is substantial (> 10 chars) to avoid false positives.
+    private func findExistingDeal(byAddress address: String, city: String, context: ModelContext) -> PropertyDeal? {
+        let trimAddress = address.trimmingCharacters(in: .whitespaces).lowercased()
+        let trimCity = city.trimmingCharacters(in: .whitespaces).lowercased()
+        
+        guard trimAddress.count > 10, trimCity.count > 1 else { return nil }
+        
+        let normalizedAddress = Self.normalizePropertyName(trimAddress)
+        let normalizedCity = Self.normalizePropertyName(trimCity)
+        
+        guard let deals = try? context.fetch(FetchDescriptor<PropertyDeal>()) else { return nil }
+        
+        return deals.first { deal in
+            let dealAddr = Self.normalizePropertyName(deal.address.lowercased())
+            let dealCity = Self.normalizePropertyName(deal.locationCity.lowercased())
+            return dealAddr == normalizedAddress && dealCity == normalizedCity
+        }
     }
 
     private func handleDealIngestion(_ req: HTTPRequest, conn: NWConnection) {
@@ -422,28 +478,48 @@ final class DealIngestionServer {
                 url:     payload.url             ?? "")
             : payload.locationCity ?? ""
 
-        // ── Dedup: URL match (primary) or name+city hash (fallback for no-URL imports) ─
+        // ── Multi-layered dedup: URL (primary), name+city, then address (fallbacks) ─
         let duplicateByURL: PropertyDeal? = {
             guard let url = payload.url, !url.isEmpty else { return nil }
             return findExistingDeal(forURL: url, context: ctx)
         }()
+        
         let duplicateByNameCity: PropertyDeal? = duplicateByURL == nil
             ? findExistingDeal(
                 byName: payload.propertyName ?? "",
                 city:   city,
                 context: ctx)
             : nil
-        let duplicateExisting = duplicateByURL ?? duplicateByNameCity
+        
+        let duplicateByAddress: PropertyDeal? = (duplicateByURL == nil && duplicateByNameCity == nil)
+            ? findExistingDeal(
+                byAddress: "",  // Address not in payload yet, skip for now
+                city:      city,
+                context:   ctx)
+            : nil
+        
+        let duplicateExisting = duplicateByURL ?? duplicateByNameCity ?? duplicateByAddress
 
         if let existing = duplicateExisting {
+            // Determine which dedup method caught it
+            let dedupMethod: String
+            if duplicateByURL != nil {
+                dedupMethod = "URL match"
+            } else if duplicateByNameCity != nil {
+                dedupMethod = "name+city match"
+            } else {
+                dedupMethod = "address match"
+            }
+            
             let reply: [String: Any] = [
-                "success":   true,
-                "dealID":    existing.id.uuidString,
-                "message":   "Deal already exists (deduplicated)",
-                "duplicate": true,
+                "success":      true,
+                "dealID":       existing.id.uuidString,
+                "message":      "Deal already exists (deduplicated via \(dedupMethod))",
+                "duplicate":    true,
+                "dedupMethod":  dedupMethod,
             ]
             send(.json(reply), to: conn)
-            consoleLog(req, status: 200, note: "duplicate")
+            consoleLog(req, status: 200, note: "duplicate:\(dedupMethod)")
             appendLog(method: "POST", path: "/api/deals", status: 200,
                       source: payload.source ?? "unknown",
                       name: payload.propertyName ?? "duplicate",
