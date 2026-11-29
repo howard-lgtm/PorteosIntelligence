@@ -245,18 +245,18 @@ struct FullDealEditSheet: View {
         let isActive = selectedTab == tab
         let accent   = tabAccent(tab)
         return Button { selectedTab = tab } label: {
-            VStack(spacing: 0) {
-                Spacer()
-                Text(tab.rawValue)
-                    .porteosTextStyle(.shellNav(isActive: isActive))
-                    .foregroundStyle(isActive ? textPrimary : textTertiary)
-                    .padding(.horizontal, 10)
-                Spacer()
-                Rectangle()
-                    .fill(isActive ? accent : Color.clear)
-                    .frame(height: 2)
-            }
-            .frame(height: DesignTokens.rowHeightHeader + 2)
+            Text("[ \(tab.rawValue) ]")
+                .porteosTextStyle(.buttonPrimary)
+                .foregroundStyle(isActive ? accent : textTertiary)
+                .padding(.horizontal, 12)
+                .frame(height: DesignTokens.rowHeightHeader)
+                .background(isActive ? accent.opacity(0.12) : Color.clear)
+                .overlay {
+                    if isActive {
+                        Rectangle().strokeBorder(accent.opacity(0.4), lineWidth: 1)
+                    }
+                }
+                .clipShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
