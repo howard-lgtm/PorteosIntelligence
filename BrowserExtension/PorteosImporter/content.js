@@ -1,5 +1,5 @@
 /**
- * Porteos Importer — content.js (v5.0)
+ * Porteos Importer — content.js (v5.1)
  *
  * Supported sites:
  *   USA      — Zillow, Realtor.com, Redfin, Trulia
@@ -609,14 +609,29 @@
     if (!/\/imovel\/\d+/i.test(window.location.pathname)) return;
 
     function price() {
+      // Try JSON-LD first
+      const fromLd = priceFromJsonLd();
+      if (fromLd >= 1000) return fromLd;
+      
+      // Expanded selectors for Idealista
       const raw = trySelect(
         ".info-data-price", "span.info-data-price",
-        "[class*='price-box']", "span[class*='price']",
-        "[data-testid='price']", ".price-container .price"
+        "[class*='price-box']", "[class*='Price']",
+        "span[class*='price']", "[data-testid='price']",
+        ".price-container .price", "h2 span", "h3 span"
       );
       const fromDom = parsePrice(raw);
       if (fromDom >= 1000) return fromDom;
-      return priceFromJsonLd();
+      
+      // Body text fallback for Portuguese price formats
+      const bodyText = document.body.innerText;
+      const match = bodyText.match(/([\d][\d\s.]{4,})\s*€/);
+      if (match) {
+        const n = parsePrice(match[1]);
+        if (n >= 1000) return n;
+      }
+      
+      return 0;
     }
 
     function area() {
@@ -863,19 +878,43 @@
     }
 
     function price() {
+      // 1. JSON-LD first (most reliable if present)
       const fromLd = priceFromJsonLd();
       if (fromLd >= 1000) return fromLd;
+      
+      // 2. Expanded DOM selectors — Casa SAPO uses various class patterns
       const raw = trySelect(
+        // Common price class patterns
         "[class*='price']","[id*='price']","[data-testid*='price']",
-        ".property-price",".listing-price","h2 span"
+        ".property-price",".listing-price",
+        // Casa SAPO specific patterns (observed 2026)
+        "[class*='Price']","[class*='preco']","[class*='Preco']",
+        "[class*='valor']","[class*='Valor']",
+        // Fallback: headers often contain price
+        "h2 span","h3 span","h1 span",
+        // Meta tags
+        "span[itemprop='price']","span[itemtype*='price']"
       );
       const fromDom = parsePrice(raw);
       if (fromDom >= 1000) return fromDom;
-      const euroMatch = bodyText.match(/(\d[\d.\s]*\d)\s*€/) || bodyText.match(/€\s*(\d[\d.\s]*\d)/);
-      if (euroMatch) {
-        const n = parsePrice(euroMatch[1]);
-        if (n >= 1000) return n;
+      
+      // 3. Body text regex — multiple patterns for Portuguese price formats
+      // Pattern: "600.000 €" or "€ 600 000" or "Preço: 600.000€"
+      const patterns = [
+        /(?:preço|valor|price)[:\s]+€?\s*([\d\s.]+)\s*€?/i,  // "Preço: 600.000 €"
+        /€\s*([\d\s.]+)/,                                      // "€ 600 000"
+        /([\d][\d\s.]{4,})\s*€/,                              // "600.000 €" (min 5 chars)
+        /(\d{3}[\s.]\d{3}[\s.]\d{3})/                         // "600.000.000" (no € symbol)
+      ];
+      
+      for (const pattern of patterns) {
+        const match = bodyText.match(pattern);
+        if (match) {
+          const n = parsePrice(match[1]);
+          if (n >= 1000) return n;
+        }
       }
+      
       return 0;
     }
 

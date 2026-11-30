@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Porteos Importer",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Send property listings from 12 major real estate sites (USA, Portugal, Spain, Sweden) into Porteos Intelligence.",
   "permissions": [
     "activeTab",
