@@ -165,13 +165,16 @@ struct CompsTabContent: View {
         VStack(spacing: 0) {
             // Header row
             HStack(spacing: 0) {
-                tableHeaderCell("PROPERTY", width: 180)
-                tableHeaderCell("LOCATION", width: 140)
-                tableHeaderCell("PRICE", width: 100, alignment: .trailing)
-                tableHeaderCell("AREA", width: 80, alignment: .trailing)
-                tableHeaderCell("€/M²", width: 90, alignment: .trailing)
-                tableHeaderCell("DIST", width: 70, alignment: .trailing)
-                tableHeaderCell("SRC", width: 60)
+                tableHeaderCell("PROPERTY", width: 160)
+                tableHeaderCell("LOC", width: 100)
+                tableHeaderCell("PRICE", width: 90, alignment: .trailing)
+                tableHeaderCell("AREA", width: 70, alignment: .trailing)
+                tableHeaderCell("€/M²", width: 80, alignment: .trailing)
+                tableHeaderCell("CAP%", width: 60, alignment: .trailing)
+                tableHeaderCell("NOI", width: 80, alignment: .trailing)
+                tableHeaderCell("YIELD", width: 70, alignment: .trailing)
+                tableHeaderCell("DST", width: 60, alignment: .trailing)
+                tableHeaderCell("SRC", width: 50)
                 Spacer(minLength: 40) // space for delete button
             }
             .padding(.horizontal, 12)
@@ -213,40 +216,58 @@ struct CompsTabContent: View {
             Text(deal.propertyName.isEmpty ? "Subject Property" : deal.propertyName)
                 .porteosRowValue()
                 .foregroundStyle(accent)
-                .frame(width: 180, alignment: .leading)
+                .frame(width: 160, alignment: .leading)
                 .lineLimit(1)
                 .truncationMode(.tail)
             
             Text(deal.locationCity.isEmpty ? "—" : deal.locationCity)
                 .porteosRowValue()
                 .foregroundStyle(DesignTokens.textSecondary)
-                .frame(width: 140, alignment: .leading)
+                .frame(width: 100, alignment: .leading)
                 .lineLimit(1)
             
             Text(deal.purchasePrice > 0 ? formatPrice(deal.purchasePrice, symbol: deal.currencySymbol) : "—")
                 .porteosRowValue()
                 .foregroundStyle(DesignTokens.textPrimary)
-                .frame(width: 100, alignment: .trailing)
+                .frame(width: 90, alignment: .trailing)
             
             Text(deal.totalArea > 0 ? "\(Int(deal.totalArea))m²" : "—")
                 .porteosRowValue()
                 .foregroundStyle(DesignTokens.textSecondary)
-                .frame(width: 80, alignment: .trailing)
+                .frame(width: 70, alignment: .trailing)
             
             Text(deal.totalArea > 0 && deal.purchasePrice > 0 ? formatPrice(deal.purchasePrice / deal.totalArea, symbol: deal.currencySymbol) : "—")
                 .porteosRowValue()
                 .foregroundStyle(DesignTokens.textSecondary)
-                .frame(width: 90, alignment: .trailing)
+                .frame(width: 80, alignment: .trailing)
+            
+            // Cap Rate (NOI / Purchase Price * 100)
+            Text(subjectCapRate(deal))
+                .porteosRowValue()
+                .foregroundStyle(DesignTokens.textPrimary)
+                .frame(width: 60, alignment: .trailing)
+            
+            // NOI (Gross Potential Income - Operating Expenses)
+            Text(subjectNOI(deal))
+                .porteosRowValue()
+                .foregroundStyle(DesignTokens.textSecondary)
+                .frame(width: 80, alignment: .trailing)
+            
+            // Yield/ADR (depends on property type)
+            Text(subjectYieldOrADR(deal))
+                .porteosRowValue()
+                .foregroundStyle(DesignTokens.textSecondary)
+                .frame(width: 70, alignment: .trailing)
             
             Text("—")
                 .porteosRowValue()
                 .foregroundStyle(DesignTokens.textDim)
-                .frame(width: 70, alignment: .trailing)
+                .frame(width: 60, alignment: .trailing)
             
             Text("SUBJ")
                 .porteosMeta()
                 .foregroundStyle(DesignTokens.textDim)
-                .frame(width: 60, alignment: .leading)
+                .frame(width: 50, alignment: .leading)
             
             Spacer(minLength: 40)
         }
@@ -260,47 +281,65 @@ struct CompsTabContent: View {
             Text(comp.name)
                 .porteosRowValue()
                 .foregroundStyle(DesignTokens.textPrimary)
-                .frame(width: 180, alignment: .leading)
+                .frame(width: 160, alignment: .leading)
                 .lineLimit(1)
                 .truncationMode(.tail)
             
             Text(comp.location.isEmpty ? "—" : comp.location)
                 .porteosRowValue()
                 .foregroundStyle(DesignTokens.textSecondary)
-                .frame(width: 140, alignment: .leading)
+                .frame(width: 100, alignment: .leading)
                 .lineLimit(1)
             
             Text(formatPrice(comp.price, symbol: deal.currencySymbol))
                 .porteosRowValue()
                 .foregroundStyle(DesignTokens.textPrimary)
-                .frame(width: 100, alignment: .trailing)
+                .frame(width: 90, alignment: .trailing)
             
             Text("\(Int(comp.area))m²")
                 .porteosRowValue()
                 .foregroundStyle(DesignTokens.textSecondary)
-                .frame(width: 80, alignment: .trailing)
+                .frame(width: 70, alignment: .trailing)
             
             Text(formatPrice(comp.pricePerArea, symbol: deal.currencySymbol))
                 .porteosRowValue()
                 .foregroundStyle(DesignTokens.textSecondary)
-                .frame(width: 90, alignment: .trailing)
+                .frame(width: 80, alignment: .trailing)
+            
+            // Cap Rate %
+            Text(formatMetric(comp.metrics["cap_rate"], suffix: "%", decimals: 1))
+                .porteosRowValue()
+                .foregroundStyle(DesignTokens.textPrimary)
+                .frame(width: 60, alignment: .trailing)
+            
+            // NOI
+            Text(formatMetricCurrency(comp.metrics["noi"], symbol: deal.currencySymbol))
+                .porteosRowValue()
+                .foregroundStyle(DesignTokens.textSecondary)
+                .frame(width: 80, alignment: .trailing)
+            
+            // Yield or ADR
+            Text(formatYieldOrADR(comp, symbol: deal.currencySymbol))
+                .porteosRowValue()
+                .foregroundStyle(DesignTokens.textSecondary)
+                .frame(width: 70, alignment: .trailing)
             
             if let dist = comp.distance {
                 Text("\(String(format: "%.1f", dist))km")
                     .porteosRowValue()
                     .foregroundStyle(DesignTokens.textDim)
-                    .frame(width: 70, alignment: .trailing)
+                    .frame(width: 60, alignment: .trailing)
             } else {
                 Text("—")
                     .porteosRowValue()
                     .foregroundStyle(DesignTokens.textDim)
-                    .frame(width: 70, alignment: .trailing)
+                    .frame(width: 60, alignment: .trailing)
             }
             
             Text(comp.source.uppercased())
                 .porteosMeta()
                 .foregroundStyle(sourceColor(comp.source))
-                .frame(width: 60, alignment: .leading)
+                .frame(width: 50, alignment: .leading)
             
             Spacer()
             
@@ -318,7 +357,37 @@ struct CompsTabContent: View {
         .padding(.vertical, 10)
     }
     
-    // MARK: - Helpers
+    // MARK: - Helpers — Subject Property Metrics
+    
+    private func subjectCapRate(_ deal: PropertyDeal) -> String {
+        let noi = deal.grossPotentialIncome - deal.operatingExpenses
+        guard deal.purchasePrice > 0, noi > 0 else { return "—" }
+        let capRate = (noi / deal.purchasePrice) * 100
+        return String(format: "%.1f%%", capRate)
+    }
+    
+    private func subjectNOI(_ deal: PropertyDeal) -> String {
+        let noi = deal.grossPotentialIncome - deal.operatingExpenses
+        guard noi > 0 else { return "—" }
+        return formatPrice(noi, symbol: deal.currencySymbol)
+    }
+    
+    private func subjectYieldOrADR(_ deal: PropertyDeal) -> String {
+        let type = deal.propertyType.lowercased()
+        
+        // Hospitality: show ADR (Average Daily Rate)
+        if type.contains("hotel") || type.contains("hostel") || type.contains("hospitality") {
+            guard deal.hospitalityADR > 0 else { return "—" }
+            return "\(deal.currencySymbol)\(Int(deal.hospitalityADR))"
+        }
+        
+        // Real Estate: show yield %
+        guard deal.purchasePrice > 0, deal.grossPotentialIncome > 0 else { return "—" }
+        let yield = (deal.grossPotentialIncome / deal.purchasePrice) * 100
+        return String(format: "%.1f%%", yield)
+    }
+    
+    // MARK: - Helpers — Formatting
     
     private func formatPrice(_ value: Double, symbol: String) -> String {
         if value >= 1_000_000 {
@@ -328,6 +397,33 @@ struct CompsTabContent: View {
         } else {
             return "\(symbol)\(Int(value))"
         }
+    }
+    
+    private func formatMetric(_ value: Double?, suffix: String, decimals: Int) -> String {
+        guard let value = value, value > 0 else { return "—" }
+        return String(format: "%.\(decimals)f\(suffix)", value)
+    }
+    
+    private func formatMetricCurrency(_ value: Double?, symbol: String) -> String {
+        guard let value = value, value > 0 else { return "—" }
+        return formatPrice(value, symbol: symbol)
+    }
+    
+    private func formatYieldOrADR(_ comp: Comparable, symbol: String) -> String {
+        // Check for ADR first (hospitality)
+        if let adr = comp.metrics["adr"], adr > 0 {
+            return "\(symbol)\(Int(adr))"
+        }
+        // Check for yield (real estate)
+        if let yield = comp.metrics["yield"], yield > 0 {
+            return String(format: "%.1f%%", yield)
+        }
+        // Calculate yield from price/NOI if available
+        if let noi = comp.metrics["noi"], noi > 0, comp.price > 0 {
+            let yield = (noi / comp.price) * 100
+            return String(format: "%.1f%%", yield)
+        }
+        return "—"
     }
     
     private func sourceColor(_ source: String) -> Color {
@@ -351,6 +447,11 @@ struct ManualCompEntrySheet: View {
     @State private var priceText = ""
     @State private var areaText = ""
     @State private var distanceText = ""
+    // Performance metrics (optional)
+    @State private var capRateText = ""
+    @State private var noiText = ""
+    @State private var yieldText = ""
+    @State private var adrText = ""
     
     var body: some View {
         VStack(spacing: 0) {
@@ -359,11 +460,25 @@ struct ManualCompEntrySheet: View {
             
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    Text("// BASIC INFORMATION")
+                        .porteosMeta()
+                        .foregroundStyle(DesignTokens.textDim)
+                    
                     formField(label: "PROPERTY NAME", text: $name, placeholder: "e.g., Rio Art Hotel")
                     formField(label: "LOCATION", text: $location, placeholder: "e.g., Setúbal")
                     formField(label: "PRICE (\(deal.currencySymbol))", text: $priceText, placeholder: "780000")
                     formField(label: "AREA (M²)", text: $areaText, placeholder: "260")
                     formField(label: "DISTANCE (KM)", text: $distanceText, placeholder: "12 (optional)")
+                    
+                    Text("// PERFORMANCE METRICS (OPTIONAL)")
+                        .porteosMeta()
+                        .foregroundStyle(DesignTokens.textDim)
+                        .padding(.top, 8)
+                    
+                    formField(label: "CAP RATE (%)", text: $capRateText, placeholder: "6.5 (optional)")
+                    formField(label: "NOI (\(deal.currencySymbol))", text: $noiText, placeholder: "48000 (optional)")
+                    formField(label: "YIELD (%)", text: $yieldText, placeholder: "6.2 (optional)")
+                    formField(label: "ADR (\(deal.currencySymbol)/NIGHT)", text: $adrText, placeholder: "95 (optional)")
                 }
                 .padding(DesignTokens.blockGutter)
             }
@@ -432,13 +547,21 @@ struct ManualCompEntrySheet: View {
         guard let price = Double(priceText), let area = Double(areaText) else { return }
         let distance = Double(distanceText)
         
+        // Build metrics dictionary from optional fields
+        var metrics: [String: Double] = [:]
+        if let cap = Double(capRateText), cap > 0 { metrics["cap_rate"] = cap }
+        if let noi = Double(noiText), noi > 0 { metrics["noi"] = noi }
+        if let yld = Double(yieldText), yld > 0 { metrics["yield"] = yld }
+        if let adr = Double(adrText), adr > 0 { metrics["adr"] = adr }
+        
         let comp = Comparable(
             name: name,
             location: location,
             price: price,
             area: area,
             distance: distance,
-            source: "Manual"
+            source: "Manual",
+            metrics: metrics
         )
         
         deal.addComparable(comp)

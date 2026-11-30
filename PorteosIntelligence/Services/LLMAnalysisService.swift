@@ -750,7 +750,11 @@ Return ONLY a valid JSON array with this exact structure:
     "location": "City",
     "price": 780000,
     "area": 260,
-    "distance": 12.5
+    "distance": 12.5,
+    "cap_rate": 6.5,
+    "noi": 48000,
+    "yield": 6.2,
+    "adr": 95
   }
 ]
 
@@ -760,6 +764,12 @@ Return ONLY a valid JSON array with this exact structure:
 - `price`: Purchase price or asking price (numeric, no currency symbols)
 - `area`: Floor area in square meters (numeric)
 - `distance`: Distance from subject property in kilometers (optional, use null if unknown)
+
+## Performance Metrics (optional but valuable for benchmarking):
+- `cap_rate`: Capitalization rate as percentage (e.g., 6.5 for 6.5%)
+- `noi`: Net Operating Income (annual, same currency as price)
+- `yield`: Gross yield as percentage (for real estate)
+- `adr`: Average Daily Rate (for hospitality properties, per room)
 
 ## Important:
 - Return ONLY the JSON array, no additional text or explanation
@@ -788,29 +798,43 @@ Example output:
         let jsonString = String(cleaned[start...end])
         guard let data = jsonString.data(using: .utf8) else { return [] }
         
-        // Decode JSON array
+        // Decode JSON array with optional performance metrics
         struct CompJSON: Codable {
             let name: String
             let location: String
             let price: Double
             let area: Double
             let distance: Double?
+            // Performance metrics (optional)
+            let cap_rate: Double?
+            let noi: Double?
+            let yield: Double?
+            let adr: Double?
         }
         
         guard let compsJSON = try? JSONDecoder().decode([CompJSON].self, from: data) else {
             return []
         }
         
-        // Convert to Comparable structs
+        // Convert to Comparable structs with metrics
         return compsJSON.compactMap { json in
             guard !json.name.isEmpty, json.price > 0, json.area > 0 else { return nil }
+            
+            // Build metrics dictionary from available data
+            var metrics: [String: Double] = [:]
+            if let cap = json.cap_rate, cap > 0 { metrics["cap_rate"] = cap }
+            if let noi = json.noi, noi > 0 { metrics["noi"] = noi }
+            if let yld = json.yield, yld > 0 { metrics["yield"] = yld }
+            if let adr = json.adr, adr > 0 { metrics["adr"] = adr }
+            
             return Comparable(
                 name: json.name,
                 location: json.location,
                 price: json.price,
                 area: json.area,
                 distance: json.distance,
-                source: "AI"
+                source: "AI",
+                metrics: metrics
             )
         }
     }
