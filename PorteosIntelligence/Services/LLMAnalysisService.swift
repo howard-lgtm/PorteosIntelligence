@@ -751,6 +751,8 @@ Return ONLY a valid JSON array with this exact structure:
     "price": 780000,
     "area": 260,
     "distance": 12.5,
+    "latitude": 38.5244,
+    "longitude": -8.8882,
     "cap_rate": 6.5,
     "noi": 48000,
     "yield": 6.2,
@@ -764,6 +766,8 @@ Return ONLY a valid JSON array with this exact structure:
 - `price`: Purchase price or asking price (numeric, no currency symbols)
 - `area`: Floor area in square meters (numeric)
 - `distance`: Distance from subject property in kilometers (optional, use null if unknown)
+- `latitude`: Latitude coordinate (optional but recommended for map display)
+- `longitude`: Longitude coordinate (optional but recommended for map display)
 
 ## Performance Metrics (optional but valuable for benchmarking):
 - `cap_rate`: Capitalization rate as percentage (e.g., 6.5 for 6.5%)
@@ -805,6 +809,8 @@ Example output:
             let price: Double
             let area: Double
             let distance: Double?
+            let latitude: Double?
+            let longitude: Double?
             // Performance metrics (optional)
             let cap_rate: Double?
             let noi: Double?
@@ -834,7 +840,9 @@ Example output:
                 area: json.area,
                 distance: json.distance,
                 source: "AI",
-                metrics: metrics
+                metrics: metrics,
+                latitude: json.latitude,
+                longitude: json.longitude
             )
         }
     }

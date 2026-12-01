@@ -454,6 +454,10 @@ struct Comparable: Codable, Identifiable {
     /// Examples: "adr" (hotel), "occupancy" (hotel), "yield" (RE), "revpar" (hotel)
     let metrics: [String: Double]
     
+    /// Optional coordinates for map plotting (AI search may provide these)
+    let latitude: Double?
+    let longitude: Double?
+    
     init(
         id: UUID = UUID(),
         name: String,
@@ -463,6 +467,8 @@ struct Comparable: Codable, Identifiable {
         distance: Double? = nil,
         source: String,
         metrics: [String: Double] = [:],
+        latitude: Double? = nil,
+        longitude: Double? = nil,
         dateAdded: Date = Date()
     ) {
         self.id = id
@@ -474,6 +480,8 @@ struct Comparable: Codable, Identifiable {
         self.distance = distance
         self.source = source
         self.metrics = metrics
+        self.latitude = latitude
+        self.longitude = longitude
         self.dateAdded = dateAdded
     }
 }

@@ -23,6 +23,25 @@ struct GeoMapPin: View {
     }
 }
 
+// MARK: - GeoCompPin
+
+struct GeoCompPin: View {
+    let isSelected: Bool
+    
+    var body: some View {
+        Circle()
+            .fill(Color.orange.opacity(0.85))
+            .frame(width: isSelected ? 10 : 7, height: isSelected ? 10 : 7)
+            .overlay {
+                Circle()
+                    .strokeBorder(
+                        isSelected ? DesignTokens.textPrimary : Color.orange,
+                        lineWidth: isSelected ? 2 : 1
+                    )
+            }
+    }
+}
+
 // MARK: - GeoPinHoverBanner
 
 struct GeoPinHoverBanner: View {
@@ -117,6 +136,66 @@ struct GeoPinHoverBanner: View {
     }
 }
 
+// MARK: - GeoCompHoverBanner
+
+struct GeoCompHoverBanner: View {
+    
+    let comp: Comparable
+    let currencySymbol: String
+    
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Rectangle()
+                .fill(Color.orange)
+                .frame(width: 3)
+            
+            VStack(alignment: .leading, spacing: 3) {
+                Text(comp.name)
+                    .porteosMeta()
+                    .foregroundStyle(DesignTokens.textPrimary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                
+                Text(comp.location)
+                    .porteosMeta()
+                    .foregroundStyle(DesignTokens.textSecondary)
+                    .lineLimit(1)
+                
+                Text("COMP · \(comp.source.uppercased())")
+                    .porteosMeta()
+                    .foregroundStyle(Color.orange)
+                
+                HStack(spacing: 10) {
+                    Text(formatPrice(comp.price))
+                        .porteosMeta()
+                        .foregroundStyle(Color.orange)
+                    Text("\(Int(comp.area)) m²")
+                        .porteosMeta()
+                        .foregroundStyle(DesignTokens.textSecondary)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+        }
+        .frame(maxWidth: 220)
+        .background(DesignTokens.surfacePanel.opacity(0.96))
+        .overlay {
+            Rectangle().strokeBorder(DesignTokens.dividerStructural, lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
+        .allowsHitTesting(false)
+    }
+    
+    private func formatPrice(_ value: Double) -> String {
+        guard value > 0 else { return "\(currencySymbol)—" }
+        if value >= 1_000_000 {
+            return "\(currencySymbol)\(String(format: "%.2fM", value / 1_000_000))"
+        }
+        let formatted = value.formatted(.number.precision(.fractionLength(0)))
+        return "\(currencySymbol) \(formatted)"
+    }
+}
+
 // MARK: - GeoPortfolioMapView
 
 struct GeoPortfolioMapView: View {
@@ -133,8 +212,10 @@ struct GeoPortfolioMapView: View {
         span: MKCoordinateSpan(latitudeDelta: 25, longitudeDelta: 25)
     )
     @State private var hoveredDealID: UUID?
+    @State private var hoveredCompID: UUID?
 
     private let accent = ProfileType.globalIntelligence.accentColor
+    private let compAccent = Color.orange
     private let dealCenterSpan = 0.75
 
     private var pendingGeocodeDeals: [PropertyDeal] {
@@ -157,6 +238,14 @@ struct GeoPortfolioMapView: View {
         deals.filter { deal in
             guard deal.hasPlottableCoordinates else { return false }
             guard matchesMarket(deal) else { return false }
+            return true
+        }
+    }
+    
+    private var mappableComps: [Comparable] {
+        guard let deal = selectedDeal else { return [] }
+        return deal.comparables.filter { comp in
+            guard let _ = comp.latitude, let _ = comp.longitude else { return false }
             return true
         }
     }
@@ -183,10 +272,20 @@ struct GeoPortfolioMapView: View {
         VStack(spacing: 0) {
             ZStack(alignment: .topTrailing) {
                 Map(position: $camera, interactionModes: [.pan, .zoom]) {
+                    // Portfolio deal pins
                     ForEach(mappableDeals, id: \.id) { deal in
                         if let lat = deal.latitude, let lon = deal.longitude {
                             Annotation("", coordinate: .init(latitude: lat, longitude: lon), anchor: .bottom) {
                                 pinAnnotation(for: deal)
+                            }
+                        }
+                    }
+                    
+                    // Comparable property pins
+                    ForEach(mappableComps, id: \.id) { comp in
+                        if let lat = comp.latitude, let lon = comp.longitude {
+                            Annotation("", coordinate: .init(latitude: lat, longitude: lon), anchor: .bottom) {
+                                compPinAnnotation(for: comp)
                             }
                         }
                     }
@@ -273,22 +372,39 @@ struct GeoPortfolioMapView: View {
 
     private var pinLegend: some View {
         HStack(spacing: 8) {
-            Text("// PIN_STATUS")
+            Text("// PIN_LEGEND")
                 .porteosMeta()
                 .foregroundStyle(DesignTokens.textDim)
                 .fixedSize()
-            legendItem("PIPELINE", DealStatus.pipeline.tokenColor)
-            legendItem("REVIEW", DealStatus.review.tokenColor)
-            legendItem("VIABLE", DealStatus.viable.tokenColor)
-            legendItem("ACQUIRED", DealStatus.acquired.tokenColor)
+            legendItem("PIPELINE", DealStatus.pipeline.tokenColor, .square)
+            legendItem("REVIEW", DealStatus.review.tokenColor, .square)
+            legendItem("VIABLE", DealStatus.viable.tokenColor, .square)
+            legendItem("ACQUIRED", DealStatus.acquired.tokenColor, .square)
+            if !mappableComps.isEmpty {
+                Rectangle()
+                    .fill(DesignTokens.textDim)
+                    .frame(width: 1, height: 12)
+                legendItem("COMPS", compAccent, .circle)
+            }
         }
     }
 
-    private func legendItem(_ label: String, _ color: Color) -> some View {
+    private enum PinShape {
+        case square, circle
+    }
+    
+    private func legendItem(_ label: String, _ color: Color, _ shape: PinShape = .square) -> some View {
         HStack(spacing: 4) {
-            Rectangle()
-                .fill(color)
-                .frame(width: 8, height: 8)
+            Group {
+                if shape == .circle {
+                    Circle()
+                        .fill(color)
+                } else {
+                    Rectangle()
+                        .fill(color)
+                }
+            }
+            .frame(width: 8, height: 8)
             Text(label)
                 .porteosMeta()
                 .foregroundStyle(DesignTokens.textDim)
@@ -323,6 +439,34 @@ struct GeoPortfolioMapView: View {
             hoveredDealID = isHovering
                 ? deal.id
                 : (hoveredDealID == deal.id ? nil : hoveredDealID)
+        }
+    }
+    
+    private func compPinAnnotation(for comp: Comparable) -> some View {
+        let isSelected = false // Comps don't have selection state yet
+        let isHovered  = hoveredCompID == comp.id
+        
+        return VStack(spacing: 6) {
+            if isHovered {
+                GeoCompHoverBanner(comp: comp, currencySymbol: selectedDeal?.currencySymbol ?? "€")
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+            }
+            
+            Button {
+                // Clicking comp pin could open listing URL or show details
+                // For now, just show hover state
+            } label: {
+                GeoCompPin(isSelected: isSelected)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(comp.name) comparable property pin")
+        }
+        .animation(.easeOut(duration: 0.12), value: isHovered)
+        .zIndex(isHovered ? 0.5 : 0)
+        .onHover { isHovering in
+            hoveredCompID = isHovering
+                ? comp.id
+                : (hoveredCompID == comp.id ? nil : hoveredCompID)
         }
     }
 
