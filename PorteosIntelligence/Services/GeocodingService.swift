@@ -190,5 +190,22 @@ final class GeocodingService {
         "MA": "Morocco",         "SG": "Singapore",      "HK": "Hong Kong",
         "BR": "Brazil",
     ]
+    
+    // MARK: - Geocode Location String (for comparables)
+    
+    /// Geocodes a location string (city or address) and returns coordinates.
+    /// Returns nil if geocoding fails. Used for comparable properties.
+    func geocodeLocationString(_ location: String) async -> CLLocationCoordinate2D? {
+        guard !location.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        
+        do {
+            let placemarks = try await CLGeocoder().geocodeAddressString(location)
+            guard let coordinate = placemarks.first?.location?.coordinate else { return nil }
+            return coordinate
+        } catch {
+            print("[GeocodingService] Failed to geocode location '\(location)': \(error.localizedDescription)")
+            return nil
+        }
+    }
 
 }

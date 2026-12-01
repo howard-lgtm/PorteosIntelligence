@@ -213,6 +213,7 @@ struct GeoPortfolioMapView: View {
     )
     @State private var hoveredDealID: UUID?
     @State private var hoveredCompID: UUID?
+    @State private var geocodedCompCoordinates: [UUID: CLLocationCoordinate2D] = [:]
 
     private let accent = ProfileType.globalIntelligence.accentColor
     private let compAccent = Color.orange
@@ -245,8 +246,20 @@ struct GeoPortfolioMapView: View {
     private var mappableComps: [Comparable] {
         guard let deal = selectedDeal else { return [] }
         return deal.comparables.filter { comp in
-            guard let _ = comp.latitude, let _ = comp.longitude else { return false }
-            return true
+            // Include comps with native coordinates OR geocoded coordinates
+            if comp.latitude != nil && comp.longitude != nil { return true }
+            if geocodedCompCoordinates[comp.id] != nil { return true }
+            return false
+        }
+    }
+    
+    private var compsNeedingGeocode: [Comparable] {
+        guard let deal = selectedDeal else { return [] }
+        return deal.comparables.filter { comp in
+            // Need geocoding if: no native coords, not already geocoded, has location string
+            guard comp.latitude == nil || comp.longitude == nil else { return false }
+            guard geocodedCompCoordinates[comp.id] == nil else { return false }
+            return !comp.location.trimmingCharacters(in: .whitespaces).isEmpty
         }
     }
 
@@ -283,8 +296,8 @@ struct GeoPortfolioMapView: View {
                     
                     // Comparable property pins
                     ForEach(mappableComps, id: \.id) { comp in
-                        if let lat = comp.latitude, let lon = comp.longitude {
-                            Annotation("", coordinate: .init(latitude: lat, longitude: lon), anchor: .bottom) {
+                        if let coordinate = compCoordinate(for: comp) {
+                            Annotation("", coordinate: coordinate, anchor: .bottom) {
                                 compPinAnnotation(for: comp)
                             }
                         }
@@ -324,6 +337,9 @@ struct GeoPortfolioMapView: View {
                   let deal = selectedDeal,
                   let lat = deal.latitude, let lon = deal.longitude else { return }
             centerOnCoordinate(latitude: lat, longitude: lon)
+        }
+        .task(id: selectedDealID) {
+            await geocodeCompsIfNeeded()
         }
     }
 
@@ -569,5 +585,34 @@ struct GeoPortfolioMapView: View {
 
     private func zoomToMarket(_ market: MarketDefinition) {
         fitToMarket(market)
+    }
+    
+    // MARK: - Comparable Geocoding
+    
+    /// Returns coordinate for a comparable (native or geocoded)
+    private func compCoordinate(for comp: Comparable) -> CLLocationCoordinate2D? {
+        // Try native coordinates first
+        if let lat = comp.latitude, let lon = comp.longitude {
+            return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        }
+        // Fall back to geocoded coordinates
+        return geocodedCompCoordinates[comp.id]
+    }
+    
+    /// Geocodes all comparables that need it (no native coords, not already geocoded)
+    private func geocodeCompsIfNeeded() async {
+        let comps = compsNeedingGeocode
+        guard !comps.isEmpty else { return }
+        
+        for (index, comp) in comps.enumerated() {
+            if let coordinate = await GeocodingService.shared.geocodeLocationString(comp.location) {
+                geocodedCompCoordinates[comp.id] = coordinate
+            }
+            
+            // Rate limit: 1.2s between requests to avoid Apple CLGeocoder throttling
+            if index < comps.count - 1 {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+            }
+        }
     }
 }
