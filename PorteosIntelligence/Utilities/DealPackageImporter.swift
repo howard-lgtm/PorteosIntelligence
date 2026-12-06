@@ -372,10 +372,9 @@ struct DealPackageImporter {
             }
             
             let image = DealImage(
-                id: imageId,
                 imageData: imageData,
-                thumbnailData: Data(), // Will be regenerated
-                isHero: imageManifest["isHero"] as? Bool ?? false
+                isHero: imageManifest["isHero"] as? Bool ?? false,
+                sortOrder: imageManifest["order"] as? Int ?? 0
             )
             
             deal.images.append(image)

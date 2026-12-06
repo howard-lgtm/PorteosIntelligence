@@ -69,6 +69,8 @@ struct DealExporter {
             guard let data = try? JSONSerialization.data(withJSONObject: records, options: [.prettyPrinted]),
                   let text = String(data: data, encoding: .utf8) else { return "[]" }
             return text
+        case .porteos:
+            return "PORTEOS PACKAGE\n\(deals.count) deal\(deals.count == 1 ? "" : "s") + images\nSecure, checksummed archive"
         }
     }
 
