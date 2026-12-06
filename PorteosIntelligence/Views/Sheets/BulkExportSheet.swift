@@ -303,9 +303,19 @@ struct BulkExportSheet: View {
     private func triggerExport() {
         let depth = effectiveDepth
         let data: Data
-        switch format {
-        case .csv:  data = DealExporter.exportToCSV(deals: dealsToExport, depth: depth)
-        case .json: data = DealExporter.exportToJSON(deals: dealsToExport, depth: depth)
+        
+        do {
+            switch format {
+            case .csv:
+                data = DealExporter.exportToCSV(deals: dealsToExport, depth: depth)
+            case .json:
+                data = DealExporter.exportToJSON(deals: dealsToExport, depth: depth)
+            case .porteos:
+                data = try DealPackageExporter.exportPackage(deals: dealsToExport)
+            }
+        } catch {
+            exportMessage = "✗ ERROR: \(error.localizedDescription)"
+            return
         }
 
         let stamp = dateStamp()

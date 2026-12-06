@@ -64,6 +64,7 @@ struct ImportDealSheet: View {
             isPresented: $showFilePicker,
             allowedContentTypes: [
                 UTType(filenameExtension: "csv") ?? .plainText,
+                UTType(filenameExtension: "porteos") ?? .data,
                 .json
             ],
             allowsMultipleSelection: false,
@@ -76,7 +77,7 @@ struct ImportDealSheet: View {
     private var dropZone: some View {
         Button { showFilePicker = true } label: {
             VStack(spacing: 10) {
-                Text("CSV")
+                Text("CSV | PORTEOS")
                     .porteosMeta()
                     .foregroundStyle(isDragOver ? DesignTokens.accentRust : DesignTokens.textDim)
                     .padding(.horizontal, 10)
@@ -89,12 +90,12 @@ struct ImportDealSheet: View {
                         )
                     }
 
-                Text(isDragOver ? "RELEASE TO IMPORT" : "DROP CSV FILE OR CLICK TO BROWSE")
+                Text(isDragOver ? "RELEASE TO IMPORT" : "DROP FILE OR CLICK TO BROWSE")
                     .porteosButtonPrimary()
                     .foregroundStyle(isDragOver ? DesignTokens.accentRust : DesignTokens.textSecondary)
 
                 Text(selectedFile.isEmpty
-                     ? "Supports .csv and .json • Maximum 10 MB"
+                     ? "Supports .csv, .json, .porteos • Maximum 100 MB"
                      : selectedFile)
                     .porteosMeta()
                     .foregroundStyle(DesignTokens.textDim)
@@ -335,6 +336,15 @@ struct ImportDealSheet: View {
             guard let url = urls.first else { return }
             let secured = url.startAccessingSecurityScopedResource()
             defer { if secured { url.stopAccessingSecurityScopedResource() } }
+            
+            // Handle .porteos packages
+            if url.pathExtension.lowercased() == "porteos" {
+                selectedFile = url.lastPathComponent
+                importPorteosPackage(from: url)
+                return
+            }
+            
+            // Handle CSV/JSON
             do {
                 let raw = try String(contentsOf: url, encoding: .utf8)
                 selectedFile = url.lastPathComponent
@@ -463,6 +473,32 @@ struct ImportDealSheet: View {
         }
         try? modelContext.save()
         dismiss()
+    }
+    
+    private func importPorteosPackage(from url: URL) {
+        do {
+            let packageData = try Data(contentsOf: url)
+            let result = try DealPackageImporter.importPackage(
+                packageData,
+                replaceExisting: false,
+                context: modelContext
+            )
+            
+            if result.errors.isEmpty {
+                errorMessage = "✓ \(result.summary)"
+            } else {
+                errorMessage = "⚠️ \(result.summary)\n" + result.errors.prefix(3).joined(separator: "\n")
+            }
+            
+            // Auto-dismiss on success
+            if result.imported > 0 || result.replaced > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    dismiss()
+                }
+            }
+        } catch {
+            errorMessage = "Import failed: \(error.localizedDescription)"
+        }
     }
 }
 

@@ -4,12 +4,25 @@ import UniformTypeIdentifiers
 // MARK: - Export Enums
 
 enum ExportFormat: String, CaseIterable {
-    case csv  = "CSV"
-    case json = "JSON"
+    case csv     = "CSV"
+    case json    = "JSON"
+    case porteos = "PORTEOS"
 
-    var fileExtension: String { rawValue.lowercased() }
+    var fileExtension: String {
+        switch self {
+        case .csv: return "csv"
+        case .json: return "json"
+        case .porteos: return "porteos"
+        }
+    }
 
-    var utType: UTType { self == .csv ? .commaSeparatedText : .json }
+    var utType: UTType {
+        switch self {
+        case .csv: return .commaSeparatedText
+        case .json: return .json
+        case .porteos: return UTType(filenameExtension: "porteos") ?? .data
+        }
+    }
 }
 
 enum ExportDepth: String, CaseIterable {
