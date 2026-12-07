@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
 
 // MARK: - NavigationPane
 
@@ -513,6 +514,9 @@ struct NavigationPane: View {
             Button { dealToEdit = deal } label: {
                 Label("Edit Deal", systemImage: "pencil")
             }
+            Button { exportDealAsPackage(deal) } label: {
+                Label("Export as Package (.porteos)", systemImage: "archivebox")
+            }
             Divider()
             Button(role: .destructive) {
                 dealToDelete = deal
@@ -606,6 +610,30 @@ struct NavigationPane: View {
             .padding(.horizontal, DesignTokens.blockGutter)
             .padding(.vertical, 10)
             .background(DesignTokens.canvasBase)
+        }
+    }
+    
+    private func exportDealAsPackage(_ deal: PropertyDeal) {
+        do {
+            let packageData = try DealPackageExporter.exportPackage(deals: [deal])
+            
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [UTType(filenameExtension: "porteos") ?? .data]
+            panel.nameFieldStringValue = "\(deal.propertyName.isEmpty ? "Deal" : deal.propertyName.replacingOccurrences(of: " ", with: "-")).porteos"
+            panel.canCreateDirectories = true
+            panel.title = "Export Deal Package"
+            
+            panel.begin { response in
+                guard response == .OK, let url = panel.url else { return }
+                do {
+                    try packageData.write(to: url)
+                    print("✓ Exported \(deal.propertyName) as .porteos package")
+                } catch {
+                    print("✗ Export failed: \(error.localizedDescription)")
+                }
+            }
+        } catch {
+            print("✗ Failed to create package: \(error.localizedDescription)")
         }
     }
 }
