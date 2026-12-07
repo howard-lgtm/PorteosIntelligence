@@ -169,6 +169,106 @@ Fix directions (Week 3, pick one):
 
 ---
 
+## v1.3 Roadmap (Post-Distribution)
+
+**Status:** Planning (ship v1.2 first)  
+**Last updated:** 7 December 2026
+
+### Major Feature: Housing Development Profile
+
+| ID | Task | Files | Tier | Est. | Status |
+|----|------|-------|------|------|--------|
+| P15-01 | Add housing fields to PropertyDeal model | `PropertyDeal.swift` | TIER 3 | 1h | ⬜ |
+| P15-02 | Create HousingDashboardView | `HousingDashboardView.swift` | TIER 3 | 3h | ⬜ |
+| P15-03 | Implement housing score calculator | `PorteosScoreCalculator.swift` | TIER 3 | 2h | ⬜ |
+| P15-04 | Add 5th weight slider (Housing) | `PropertyDealViewModel.swift`, `InspectorWeightSliders.swift` | TIER 3 | 1h | ⬜ |
+| P15-05 | Add housing fields to FullDealEditSheet | `FullDealEditSheet.swift` | TIER 3 | 2h | ⬜ |
+
+**Architecture Decision:**
+- **Option A (Recommended):** 5th weight profile (Housing Development 15%, adjust others to 15/15/15/40)
+- **Option B:** Extend Real Estate profile with conditional housing metrics (auto-detect based on `unitCount > 0`)
+
+**Housing Metrics (Development/Flip):**
+```swift
+// New PropertyDeal fields (Option A):
+var unitCount: Int = 0                    // Number of units to sell
+var avgSalePricePerUnit: Double = 0       // Average sale price per unit
+var renovationCost: Double = 0            // Construction/renovation cost
+var monthsToCompletion: Int = 0           // Development timeline
+var preSalePercentage: Double = 0         // Pre-sold units (0-100%)
+var permitComplexity: String = "Low"      // Low/Med/High regulatory risk
+```
+
+**Scoring Formula:**
+```
+Housing Score (0-100):
+├── Development Profit Margin (40%) → (Revenue - Total Cost) / Total Cost × 100%
+├── Development IRR (30%)           → Annualized return over months to exit
+├── Cost Efficiency (20%)           → Cost per unit vs market benchmark
+└── Risk Mitigation (10%)           → Pre-sale % + permit complexity
+```
+
+**Total Effort:** ~8-10 hours (TIER 3) — Use `claude-4.6-sonnet-medium-thinking`
+
+---
+
+### Medium Priority Fixes
+
+| ID | Issue | Files | Tier | Est. | Status |
+|----|-------|-------|------|------|--------|
+| P14-09 | BatchTriage: Auto-preload benchmarks for email imports | `BatchTriageView.swift`, `DealPreloader.swift` | TIER 2 | 2h | ⬜ |
+| P14-10 | Hospitality ↔ RE: Auto-sync GPI when rooms/ADR/occupancy change | `PropertyDealViewModel.swift`, `FullDealEditSheet.swift` | TIER 2 | 2h | ⬜ |
+
+**Details:**
+- **P14-09:** Email-imported deals don't get auto-preload. Users must click [ PRELOAD MARKET ASSUMPTIONS ] manually. Should trigger on import when location is populated.
+- **P14-10:** Changing hospitality revenue fields (rooms/ADR/occupancy) doesn't auto-update `grossPotentialIncome` in Real Estate. Manual [ SYNC GPI ] button required. Should sync automatically on change.
+
+**Total Effort:** ~4 hours (TIER 2) — Use `claude-4.5-sonnet-thinking`
+
+---
+
+### v1.3 Validation Checklist
+
+Before shipping v1.3:
+- [ ] Housing dashboard shows correct dev profit margin, IRR, cost per unit
+- [ ] Weight sliders total 100% with 5 profiles (or 4 if Option B chosen)
+- [ ] Email imports auto-preload market benchmarks
+- [ ] Hospitality revenue changes auto-sync to Real Estate GPI
+- [ ] All existing tests pass (no regressions from v1.2)
+- [ ] BetaGuide.md updated with Housing profile documentation
+
+---
+
+## v1.2 Completed (Ready for Distribution)
+
+**Released:** 7 December 2026  
+**Build:** 1.2 (3)
+
+### Features Shipped:
+
+| ID | Feature | Description | Status |
+|----|---------|-------------|--------|
+| P14-01 | .porteos package format | Secure export/import with SHA-256 checksums, schema validation, 100MB limit | ✅ |
+| P14-02 | Right-click export | Context menu "Export as Package (.porteos)" in Navigation Pane | ✅ |
+| P14-03 | Map comparable pins | Auto-geocode comparables, display on GeoPortfolioMapView with hover banners | ✅ |
+| P14-04 | Metrics audit | Comprehensive validation of all calculators, synchronization points documented | ✅ |
+| P14-05 | Build warnings cleanup | Fixed var/let mutation, unused variable warnings | ✅ |
+
+**Key Files:**
+- `DealPackageExporter.swift` — Secure package creation
+- `DealPackageImporter.swift` — Validation, checksum verification, UUID collision handling
+- `DealExporter.swift` — Added .porteos format enum
+- `NavigationPane.swift` — Right-click context menu
+- `GeoPortfolioMapView.swift` — Comparable pins + auto-geocoding
+- `METRICS_AUDIT_CHECKLIST.md` — QA documentation
+
+**Documentation:**
+- Pre-distribution test plan (5 tests)
+- Sign-off checklist (10 items)
+- Schema versioning for future compatibility
+
+---
+
 ## Done recently
 
 - [x] **AI Vibe score display fix** (Week 3 Day 3, Sept 13-14, 2026) — Fixed hero/bars discrepancy. Hero now computes live via `PropertyDealViewModel` (no cached staleness). Bars labeled as "SENTIMENT:" indicators (clarifies they're not composite components). Also fixed window vanishing crash (`WindowStateManager` fullscreen toggle guard). Manual verification passed. Commit: d8746ee.
