@@ -346,7 +346,7 @@ struct DealPackageImporter {
     ) throws {
         for imageManifest in images {
             guard let idString = imageManifest["id"] as? String,
-                  let imageId = UUID(uuidString: idString),
+                  let _ = UUID(uuidString: idString),
                   let filename = imageManifest["filename"] as? String else {
                 continue
             }

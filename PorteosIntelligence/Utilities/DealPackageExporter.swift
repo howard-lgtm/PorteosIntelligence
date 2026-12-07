@@ -105,7 +105,7 @@ struct DealPackageExporter {
     private static func createDealDict(_ deal: PropertyDeal) -> [String: Any] {
         let iso = ISO8601DateFormatter()
         
-        var dict: [String: Any] = [
+        let dict: [String: Any] = [
             // Identity
             "id": deal.id.uuidString,
             "createdAt": iso.string(from: deal.createdAt),
